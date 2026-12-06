@@ -176,11 +176,19 @@ async function main() {
   let restarted = false;
 
   if (!isWin) {
-    const unit = `/etc/systemd/system/${cfg.serviceName}.service`;
-    if (fs.existsSync(unit)) {
-      const r = spawnSync('sudo', ['-n', 'systemctl', 'restart', cfg.serviceName], { stdio: 'pipe', encoding: 'utf8' });
-      if (r.status === 0) { ok(`سرویس ${cfg.serviceName} بازراه‌اندازی شد.`); restarted = true; }
-      else warn(`برای بازراه‌اندازی: sudo systemctl restart ${cfg.serviceName}`);
+    const { serviceStatus } = await import('./systemd.mjs');
+    const st = serviceStatus(cfg);
+    if (fs.existsSync(st.unit)) {
+      const en = spawnSync('sudo', ['-n', 'systemctl', 'enable', cfg.serviceName], { encoding: 'utf8' });
+      const r = spawnSync('sudo', ['-n', 'systemctl', 'restart', cfg.serviceName], { encoding: 'utf8' });
+      if (r.status === 0) {
+        ok(`سرویس «${cfg.serviceName}» بازراه‌اندازی شد (بوت: ${(en.stdout || '').trim() || 'فعال'}).`);
+        restarted = true;
+      } else {
+        warn(`برای بازراه‌اندازی: sudo systemctl restart ${cfg.serviceName}`);
+      }
+    } else {
+      info(`سرویس systemd نصب نیست؛ برای نصب: node scripts/service.mjs install`);
     }
   } else {
     const r = spawnSync('where', ['nssm'], { shell: true, encoding: 'utf8' });

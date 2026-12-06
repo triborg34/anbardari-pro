@@ -10,7 +10,9 @@
     "install-wizard": "node scripts/install.mjs",
     "update-wizard": "node scripts/update.mjs",
     "doctor": "node scripts/doctor.mjs",
-    "fix-sqlite": "npm rebuild better-sqlite3 --build-from-source"
+    "fix-sqlite": "npm rebuild better-sqlite3 --build-from-source",
+    "service": "node scripts/service.mjs",
+    "service:install": "node scripts/service.mjs install"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",

@@ -74,7 +74,60 @@ npm run doctor
 
 نسخه، پورت، وضعیت build، پایگاه داده (تعداد کاربر/کالا/سند)، آزاد بودن پورت، سرویس سیستم‌عامل، تعداد پشتیبان‌ها و آدرس‌های دسترسی شبکه را نشان می‌دهد.
 
-## ۴) دسترسی از کلاینت‌ها
+## ۴) اجرای خودکار در بوت (systemd)
+
+جادوگر نصب روی لینوکس (وقتی با root اجرا شود) در پایان می‌پرسد «سرویس ساخته شود تا خودکار در بوت بالا بیاید؟» — پاسخ پیش‌فرض «بله» است و یک سرویس `systemd` با `Restart=always` و `enable` می‌سازد.
+
+مدیریت سرویس به‌صورت دستی:
+
+```bash
+node scripts/service.mjs install      # نصب + enable + start  (شروع خودکار در بوت)
+node scripts/service.mjs status       # وضعیت سرویس
+node scripts/service.mjs restart      # راه‌اندازی مجدد
+node scripts/service.mjs stop|start   # توقف / اجرا
+node scripts/service.mjs enable       # فعال‌سازی اجرا در بوت
+node scripts/service.mjs logs -f      # مشاهده زنده لاگ (journalctl)
+node scripts/service.mjs print        # نمایش محتوای فایل سرویس
+node scripts/service.mjs uninstall    # حذف سرویس (داده‌ها حذف نمی‌شود)
+```
+
+معادل npm: `npm run service -- install` و `npm run service:install`.
+
+فایل سرویس: `/etc/systemd/system/<نام>.service` (نام پیش‌فرض `anbardari`، قابل تغییر با `--name`).
+دستورهای مستقیم:
+
+```bash
+sudo systemctl status anbardari
+sudo systemctl daemon-reload
+sudo systemctl enable --now anbardari
+sudo journalctl -u anbardari -f
+```
+
+نمونه فایل سرویس (قابل تنظیم با پورت/مسیر شما):
+
+```ini
+[Unit]
+Description=Anbardari Pro - Inventory Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/anbardari-pro
+ExecStart=/usr/bin/node /root/anbardari-pro/scripts/serve.mjs
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+Environment=ANB_DATA_DIR=/root/anbardari-pro/data
+
+[Install]
+WantedBy=multi-user.target
+```
+
+> مسیر `ExecStart` به‌صورت خودکار با `process.execPath` همان Nodeی که جادوگر با آن اجرا شده پر می‌شود؛ اگر Node را با nvm نصب کرده‌اید، مسیر nvm ثبت می‌شود.
+> برای سرویس ویندوز از `NSSM` استفاده می‌شود (`install.bat` → ساخت سرویس با `Start SERVICE_AUTO_START`).
+
+## ۵) دسترسی از کلاینت‌ها
 
 ```
 http://<IP-سرور>:<پورت>
@@ -95,7 +148,7 @@ http://<IP-سرور>:<پورت>
 
 ---
 
-## ۵) امکانات پیاده‌سازی‌شده
+## ۶) امکانات پیاده‌سازی‌شده
 
 ### احراز هویت و دسترسی
 - صفحه ورود، مدیریت کاربران (ایجاد/ویرایش/حذف)، تغییر رمز، تغییر/تعویض کاربر
@@ -159,7 +212,7 @@ http://<IP-سرور>:<پورت>
 
 ---
 
-## ۶) فرمول موجودی
+## ۷) فرمول موجودی
 
 ```
 موجودی = موجودی اولیه
@@ -172,7 +225,7 @@ http://<IP-سرور>:<پورت>
 
 ---
 
-## ۷) ساختار پروژه
+## ۸) ساختار پروژه
 
 ```
 app/
@@ -192,6 +245,8 @@ scripts/
   install.mjs       جادوگر نصب (پورت، داده، کاربر مدیر، سرویس)
   update.mjs        جادوگر به‌روزرسانی (پشتیبان، pull، build، بازراه‌اندازی)
   serve.mjs         اجراکننده سرور بر اساس server.config.json
+  service.mjs       مدیریت سرویس systemd (install/status/restart/logs/uninstall)
+  systemd.mjs       ساخت فایل سرویس
   doctor.mjs        بررسی سلامت نصب
   config.mjs        بارگذاری/ذخیره تنظیمات سرور
 install.bat / update.bat     اجرای جادوگرها در ویندوز (دوبار کلیک)
@@ -201,7 +256,7 @@ server.config.json  تنظیمات این نصب (git-ignore)
 
 ---
 
-## ۸) رفع خطای GLIBC (سرورهای قدیمی)
+## ۹) رفع خطای GLIBC (سرورهای قدیمی)
 
 اگر سرور خطای زیر را داد:
 
@@ -236,7 +291,7 @@ npm run fix-sqlite
 
 > هر دو موتور روی یک فایل پایگاه داده کار می‌کنند؛ جابه‌جایی بین آن‌ها نیازی به تبدیل داده ندارد.
 
-## ۹) نکات چاپ
+## ۱۰) نکات چاپ
 
 در پنجره چاپ مرورگر:
 1. کاغذ **A4** یا **A5** (یا حرارتی برای رسید فروشگاه)

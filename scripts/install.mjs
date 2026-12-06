@@ -263,7 +263,9 @@ async function main() {
   ok('پایگاه داده آماده است');
 
   /* ---------- سرویس ---------- */
-  const wantService = await confirm('\nآیا سرویس سیستم‌عامل ساخته شود تا در بوت اجرا شود؟', !isWin ? false : false);
+  const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+  const serviceDefault = flag('service') ? true : flag('no-service') ? false : !isWin && isRoot;
+  const wantService = await confirm('\nآیا سرویس سیستم‌عامل ساخته شود تا خودکار در بوت بالا بیاید؟', serviceDefault);
   let serviceNote = '';
   if (wantService) {
     if (isWin) {
@@ -271,42 +273,36 @@ async function main() {
       if (nssm.status === 0) {
         run(`nssm install ${cfg.serviceName} "${process.execPath}" "scripts/serve.mjs"`, 'ثبت سرویس با NSSM');
         run(`nssm set ${cfg.serviceName} AppDirectory "${ROOT}"`, 'تنظیم مسیر سرویس');
+        run(`nssm set ${cfg.serviceName} Start SERVICE_AUTO_START`, 'شروع خودکار در بوت');
         run(`nssm start ${cfg.serviceName}`, 'اجرای سرویس');
-        serviceNote = `سرویس «${cfg.serviceName}» با NSSM ساخته شد.`;
+        serviceNote = `سرویس ویندوز «${cfg.serviceName}» ساخته و در بوت فعال شد.`;
         ok(serviceNote);
       } else {
-        warn('NSSM نصب نیست. دستور زیر را در PowerShell با دسترسی Administrator اجرا کنید:');
-        console.log(`\n  nssm install ${cfg.serviceName} "${process.execPath}" "scripts\\serve.mjs"\n  nssm set ${cfg.serviceName} AppDirectory "${ROOT}"\n  nssm start ${cfg.serviceName}\n`);
+        warn('NSSM نصب نیست. دستورهای زیر را در PowerShell با دسترسی Administrator اجرا کنید:');
+        console.log(`\n  nssm install ${cfg.serviceName} "${process.execPath}" "scripts\\serve.mjs"`);
+        console.log(`  nssm set ${cfg.serviceName} AppDirectory "${ROOT}"`);
+        console.log(`  nssm set ${cfg.serviceName} Start SERVICE_AUTO_START`);
+        console.log(`  nssm start ${cfg.serviceName}\n`);
       }
     } else {
-      const unit = `[Unit]
-Description=Anbardari Pro Inventory Server
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=${ROOT}
-ExecStart=${process.execPath} ${path.join(ROOT, 'scripts', 'serve.mjs')}
-Restart=always
-RestartSec=3
-Environment=NODE_ENV=production
-
-[Install]
-WantedBy=multi-user.target
-`;
-      const unitPath = `/etc/systemd/system/${cfg.serviceName}.service`;
-      try {
-        fs.writeFileSync(unitPath, unit);
-        execSync(`systemctl daemon-reload && systemctl enable --now ${cfg.serviceName}`, { stdio: 'inherit' });
-        serviceNote = `سرویس systemd «${cfg.serviceName}» فعال شد.`;
+      const { installService, unitPath } = await import('./systemd.mjs');
+      const res = installService(cfg, { enable: true });
+      if (res.ok) {
+        serviceNote = `سرویس systemd «${cfg.serviceName}» نصب و فعال شد (شروع خودکار در بوت).`;
         ok(serviceNote);
-      } catch {
-        const tmp = path.join(ROOT, `${cfg.serviceName}.service`);
-        fs.writeFileSync(tmp, unit);
-        warn('دسترسی root نبود؛ فایل سرویس ساخته شد. اجرا کنید:');
-        console.log(`\n  sudo cp ${tmp} /etc/systemd/system/${cfg.serviceName}.service\n  sudo systemctl daemon-reload\n  sudo systemctl enable --now ${cfg.serviceName}\n`);
+      } else if (res.needsRoot) {
+        warn('دسترسی root نبود؛ فایل سرویس ساخته شد. این دستورها را اجرا کنید:');
+        console.log(`\n  sudo cp ${res.tmp} ${res.file}`);
+        console.log(`  sudo systemctl daemon-reload`);
+        console.log(`  sudo systemctl enable --now ${cfg.serviceName}\n`);
+      } else {
+        warn('نصب سرویس ناموفق بود: ' + (res.stderr || ''));
+        console.log(`  فایل سرویس: ${unitPath(cfg.serviceName)}`);
+        console.log(`  اجرای دستی: npm start\n`);
       }
     }
+  } else if (!isWin) {
+    info('سرویس ساخته نشد؛ برای ساخت بعدی: node scripts/service.mjs install');
   }
 
   /* ---------- خلاصه ---------- */
