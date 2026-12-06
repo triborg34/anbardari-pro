@@ -1,0 +1,238 @@
+@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
+
+:root {
+  --anb-primary: #2563eb;
+  --anb-bg: #f5f7fb;
+  --anb-panel: #ffffff;
+  --anb-border: #e5e7eb;
+  --anb-text: #1f2937;
+  --anb-muted: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: Vazirmatn, 'Segoe UI', Tahoma, sans-serif;
+  background: var(--anb-bg);
+  color: var(--anb-text);
+}
+
+body {
+  font-size: 14px;
+}
+
+a {
+  color: var(--anb-primary);
+  text-decoration: none;
+}
+
+.anb-shell {
+  min-height: 100vh;
+}
+
+.anb-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  cursor: pointer;
+}
+
+.anb-header {
+  background: #fff;
+  border-bottom: 1px solid var(--anb-border);
+  padding: 0 20px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.anb-header-left,
+.anb-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.anb-statusbar {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  height: 26px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  z-index: 30;
+}
+
+.anb-page {
+  padding: 16px 20px 44px;
+}
+
+.anb-page-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.anb-page-title h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.anb-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.anb-card {
+  background: #fff;
+  border: 1px solid var(--anb-border);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.anb-stat {
+  border: 1px solid var(--anb-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #fff;
+}
+
+.anb-stat .label {
+  color: var(--anb-muted);
+  font-size: 12px;
+}
+
+.anb-stat .value {
+  font-size: 24px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.anb-row-selected {
+  background: #eff6ff !important;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.anb-3col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .anb-3col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.anb-muted {
+  color: var(--anb-muted);
+  font-size: 12px;
+}
+
+/* ---------- Print ---------- */
+@media print {
+  body {
+    background: #fff !important;
+  }
+  body.printing * {
+    visibility: hidden;
+  }
+  body.printing .print-area,
+  body.printing .print-area * {
+    visibility: visible;
+  }
+  body.printing .print-area {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    display: block !important;
+  }
+  body.printing .print-area .ant-modal-content,
+  body.printing .print-area .ant-modal {
+    box-shadow: none !important;
+  }
+  .anb-print-root * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
+body.paper-A5 @page {
+  size: A5 portrait;
+  margin: 6mm;
+}
+
+body.paper-thermal @page {
+  size: 80mm auto;
+  margin: 3mm;
+}
+
+.anb-print-root {
+  font-family: Vazirmatn, Tahoma, sans-serif;
+  color: #111;
+}
+
+.anb-print-root table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.anb-print-root th,
+.anb-print-root td {
+  padding: 4px 6px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.anb-barcode svg {
+  height: 46px;
+}
+
+.anb-thermal {
+  width: 72mm;
+  font-size: 9px;
+}
+
+.ant-table-cell {
+  white-space: nowrap;
+}

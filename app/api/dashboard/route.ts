@@ -1,0 +1,46 @@
+import { all, one } from '@/lib/db';
+import { requireUser } from '@/lib/auth';
+import { fail, ok } from '@/lib/api';
+import { stockRows } from '@/lib/stock';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    await requireUser('dashboard');
+    const counts = {
+      persons: one<any>('SELECT COUNT(*) c FROM persons')?.c || 0,
+      products: one<any>('SELECT COUNT(*) c FROM products')?.c || 0,
+      warehouses: one<any>('SELECT COUNT(*) c FROM warehouses')?.c || 0,
+      receipts: one<any>("SELECT COUNT(*) c FROM documents WHERE type = 'receipt'")?.c || 0,
+      issues: one<any>("SELECT COUNT(*) c FROM documents WHERE type = 'issue'")?.c || 0,
+      today: one<any>("SELECT COUNT(*) c FROM documents WHERE date = date('now')")?.c || 0,
+    };
+    const rows = stockRows();
+    const totalStock = rows.reduce((s, r) => s + Number(r.stock || 0), 0);
+    const lowStock = rows
+      .filter((r) => Number(r.min_qty) > 0 && Number(r.stock) < Number(r.min_qty))
+      .slice(0, 8);
+
+    const recent = all<any>(
+      `SELECT d.id, d.type, d.number, d.date, p.name AS person_name,
+              w.name AS warehouse_name, w2.name AS warehouse2_name,
+              pw.name AS product_warehouse_name, rw.name AS raw_warehouse_name
+       FROM documents d LEFT JOIN persons p ON p.id = d.person_id
+       LEFT JOIN warehouses w ON w.id = d.warehouse_id
+       LEFT JOIN warehouses w2 ON w2.id = d.warehouse2_id
+       LEFT JOIN warehouses pw ON pw.id = d.product_warehouse_id
+       LEFT JOIN warehouses rw ON rw.id = d.raw_warehouse_id
+       ORDER BY d.id DESC LIMIT 8`
+    );
+
+    const byModule = all<any>(
+      `SELECT module, COUNT(*) AS c FROM audit WHERE created_at > datetime('now','-30 day')
+       GROUP BY module ORDER BY c DESC LIMIT 10`
+    );
+
+    return ok({ counts: { ...counts, totalStock, stockRows: rows.length }, lowStock, recent, byModule });
+  } catch (e: any) {
+    return fail(e.message, e.status || 500);
+  }
+}

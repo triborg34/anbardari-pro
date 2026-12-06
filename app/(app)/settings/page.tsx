@@ -1,0 +1,345 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import {
+  Button, Card, Checkbox, Col, ColorPicker, Divider, Form, Input, InputNumber, Radio, Row, Select, Space, Switch, Tabs, Tag, Upload, message, Alert, Typography,
+} from 'antd';
+import { SaveOutlined, UploadOutlined, ReloadOutlined } from '@ant-design/icons';
+import { apiGet, apiSend } from '@/lib/client';
+import { DOC_TYPES } from '@/lib/docsClient';
+
+const { Text, Paragraph } = Typography;
+
+const THEMES = [
+  { label: 'آبی روشن', value: '#2563eb' },
+  { label: 'سبز', value: '#16a34a' },
+  { label: 'قرمز', value: '#dc2626' },
+  { label: 'نارنجی', value: '#ea580c' },
+  { label: 'بنفش', value: '#7c3aed' },
+  { label: 'صورتی', value: '#db2777' },
+  { label: 'قهوه‌ای', value: '#92400e' },
+  { label: 'خاکستری', value: '#475569' },
+];
+
+export default function SettingsPage() {
+  const [settings, setSettings] = useState<Record<string, any>>({});
+  const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
+  const [msg, ctx] = message.useMessage();
+
+  async function load() {
+    const d = await apiGet<{ settings: any }>('/api/settings');
+    setSettings(d.settings || {});
+    form.setFieldsValue({
+      ...d.settings,
+      show_persian_numbers: d.settings?.show_persian_numbers === '1',
+      show_persian_dates: d.settings?.show_persian_dates === '1',
+      show_search: d.settings?.show_search === '1',
+      print_show_group: d.settings?.print_show_group === '1',
+      print_show_subgroup: d.settings?.print_show_subgroup === '1',
+      print_show_serial: d.settings?.print_show_serial === '1',
+      print_show_code: d.settings?.print_show_code === '1',
+      print_show_signatures: d.settings?.print_show_signatures === '1',
+      print_show_background: d.settings?.print_show_background === '1',
+      theme_dark: d.settings?.theme_dark === '1',
+      sms_enabled: d.settings?.sms_enabled === '1',
+    });
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function save() {
+    const v = await form.validateFields();
+    const patch: Record<string, any> = {};
+    for (const [k, val] of Object.entries(v)) {
+      if (val === undefined) continue;
+      if (typeof val === 'boolean') patch[k] = val ? '1' : '0';
+      else if (typeof val === 'object' && val !== null && 'toHexString' in (val as any)) patch[k] = (val as any).toHexString();
+      else if (typeof val === 'object' && val !== null && (val as any).target) patch[k] = (val as any).target.value;
+      else patch[k] = val;
+    }
+    setSaving(true);
+    try {
+      const d = await apiSend<{ settings: any }>('/api/settings', 'PUT', patch);
+      setSettings(d.settings);
+      msg.success('تنظیمات ذخیره شد');
+    } catch (e: any) {
+      msg.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function logoUpload(file: File) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      form.setFieldValue('company_logo', String(reader.result || ''));
+      msg.success('لوگو بارگذاری شد؛ برای ذخیره دکمه ذخیره تنظیمات را بزنید');
+    };
+    reader.readAsDataURL(file);
+    return false;
+  }
+
+  return (
+    <div>
+      {ctx}
+      <div className="anb-page-title">
+        <div>
+          <h2>تنظیمات</h2>
+          <div className="anb-muted">مشخصات شرکت، نمایش، چاپ، الگوی شماره اسناد، شبکه و پوسته</div>
+        </div>
+        <Space>
+          <Button icon={<ReloadOutlined />} onClick={load}>بازخوانی</Button>
+          <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={save}>ذخیره تنظیمات</Button>
+        </Space>
+      </div>
+
+      <Form form={form} layout="vertical">
+        <Tabs
+          items={[
+            {
+              key: 'company',
+              label: 'مشخصات شرکت',
+              children: (
+                <Card size="small" className="anb-card">
+                  <Row gutter={12}>
+                    <Col xs={24} md={12}>
+                      <Form.Item name="company_name" label="نام شرکت / فروشگاه"><Input /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="company_phone" label="تلفن"><Input /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="set_title" label="عنوان مجموعه"><Input /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={12}>
+                      <Form.Item name="company_address" label="آدرس"><Input.TextArea rows={2} /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="seller_name" label="نام فروشنده"><Input /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="postal_code" label="کد پستی"><Input /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="national_id" label="شناسه ملی / شماره ثبت"><Input /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="economic_code" label="شماره اقتصادی"><Input /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="company_logo" label="لوگو">
+                        <Upload beforeUpload={logoUpload} maxCount={1} accept="image/*" showUploadList={false}>
+                          <Button icon={<UploadOutlined />}>انتخاب تصویر لوگو</Button>
+                        </Upload>
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <div className="anb-muted" style={{ marginBottom: 4 }}>پیش‌نمایش لوگو</div>
+                      {settings.company_logo ? (
+                        <img src={settings.company_logo} alt="logo" style={{ height: 48, objectFit: 'contain', border: '1px solid #eee', borderRadius: 6 }} />
+                      ) : (
+                        <span className="anb-muted">لوگویی بارگذاری نشده است</span>
+                      )}
+                    </Col>
+                  </Row>
+                </Card>
+              ),
+            },
+            {
+              key: 'display',
+              label: 'تنظیمات نمایش',
+              children: (
+                <Card size="small" className="anb-card">
+                  <Row gutter={16}>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="show_persian_numbers" label="نمایش اعداد به فارسی" valuePropName="checked">
+                        <Switch />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="show_persian_dates" label="نمایش تاریخ شمسی" valuePropName="checked"><Switch /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="round_numbers" label="تعداد رقم اعشار در چاپ"><InputNumber min={0} max={6} style={{ width: '100%' }} /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="font_family" label="فونت نرم‌افزار">
+                        <Select options={[{ value: 'Vazirmatn', label: 'وزیرمتن' }, { value: 'Tahoma', label: 'Tahoma' }, { value: 'IRANSans', label: 'ایران‌سنس' }]} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="toolbar_size" label="اندازه آیکن نوار ابزار">
+                        <Radio.Group options={[{ value: 'large', label: 'بزرگ' }, { value: 'small', label: 'کوچک' }]} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="show_search" label="نمایش کادر جستجو در فهرست‌ها" valuePropName="checked"><Switch /></Form.Item>
+                    </Col>
+                  </Row>
+                </Card>
+              ),
+            },
+            {
+              key: 'print',
+              label: 'تنظیمات چاپ',
+              children: (
+                <Card size="small" className="anb-card">
+                  <Row gutter={16}>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="print_paper" label="کاغذ پیش‌فرض">
+                        <Select options={[{ value: 'A4', label: 'A4' }, { value: 'A5', label: 'A5' }, { value: 'thermal', label: 'حرارتی' }]} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="print_logo_size" label="اندازه لوگو (پیکسل)"><InputNumber style={{ width: '100%' }} min={16} max={200} /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="print_font_size" label="اندازه فونت گزارش/رسید"><InputNumber style={{ width: '100%' }} min={7} max={20} /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="print_thermal_width" label="عرض کاغذ حرارتی (میلی‌متر)"><InputNumber style={{ width: '100%' }} min={40} max={110} /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="print_thermal_font" label="اندازه فونت رسید حرارتی"><InputNumber style={{ width: '100%' }} min={6} max={16} /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="border_style" label="نوع خط حاشیه">
+                        <Select options={[{ value: 'solid', label: 'یک خط' }, { value: 'dashed', label: 'خط‌چین' }, { value: 'dotted', label: 'نقطه‌چین' }, { value: 'double', label: 'دولایه' }]} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="border_color" label="رنگ خط حاشیه">
+                        <Input placeholder="#cbd5e1" />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="bg_color" label="رنگ پس‌زمینه جداول چاپ">
+                        <Input placeholder="#ffffff" />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24}>
+                      <Divider orientation="right" style={{ margin: '4px 0 12px', fontSize: 12 }}>اقلام قابل نمایش در چاپ</Divider>
+                    </Col>
+                    {[
+                      ['print_show_group', 'نمایش نام گروه'],
+                      ['print_show_subgroup', 'نمایش نام زیرگروه'],
+                      ['print_show_serial', 'نمایش سریال کالا'],
+                      ['print_show_code', 'نمایش کد کالا'],
+                      ['print_show_signatures', 'نمایش امضاها'],
+                      ['print_show_background', 'چاپ رنگ پس‌زمینه جداول'],
+                    ].map(([name, label]) => (
+                      <Col xs={12} md={8} key={name}>
+                        <Form.Item name={name} label={label} valuePropName="checked"><Switch /></Form.Item>
+                      </Col>
+                    ))}
+                    <Col xs={24}>
+                      <Form.Item name="print_footer" label="متن ثابت پایین رسیدها"><Input.TextArea rows={2} /></Form.Item>
+                    </Col>
+                    <Col xs={24}>
+                      <Alert
+                        type="info"
+                        showIcon
+                        message="تنظیمات پیشنهادی چاپ"
+                        description="کاغذ A4 یا A5، Headers و Footers = Empty و گزینه Print Background Colors and Images فعال باشد. برای PDF از چاپگر Microsoft Print to PDF استفاده کنید."
+                      />
+                    </Col>
+                  </Row>
+                </Card>
+              ),
+            },
+            {
+              key: 'numbering',
+              label: 'الگوی شماره اسناد',
+              children: (
+                <Card size="small" className="anb-card">
+                  <Paragraph className="anb-muted" style={{ fontSize: 12 }}>
+                    در الگو از <Text code>[N4]</Text> برای شماره ترتیبی (۴ رقم)، <Text code>[Y]</Text> سال، <Text code>[M]</Text> ماه و{' '}
+                    <Text code>[D]</Text> روز استفاده کنید. مثال: <Text code>S[N4]</Text> → S0001
+                  </Paragraph>
+                  <Row gutter={12}>
+                    {Object.values(DOC_TYPES).map((d) => (
+                      <Col xs={24} md={8} key={d.key}>
+                        <Form.Item name={`num_pattern_${d.key}`} label={d.label}><Input placeholder="X[N4]" /></Form.Item>
+                      </Col>
+                    ))}
+                    <Col xs={24} md={8}>
+                      <Form.Item name="num_reset" label="بازنشانی شمارنده">
+                        <Select options={[
+                          { value: 'year', label: 'هر سال مالی (شمسی)' },
+                          { value: 'month', label: 'هر ماه شمسی' },
+                          { value: 'none', label: 'بدون بازنشانی' },
+                        ]} />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                </Card>
+              ),
+            },
+            {
+              key: 'network',
+              label: 'شبکه',
+              children: (
+                <Card size="small" className="anb-card">
+                  <Alert
+                    type="info"
+                    showIcon
+                    style={{ marginBottom: 12 }}
+                    message="اجرای تحت شبکه"
+                    description={
+                      <div style={{ fontSize: 12 }}>
+                        نرم‌افزار به‌صورت وب‌اپلیکیشن روی رایانه سرور اجرا می‌شود و همه کلاینت‌ها از طریق مرورگر به آدرس سرور وصل می‌شوند
+                        (مثلاً <Text code>http://192.168.1.10:3000</Text>). فایل پایگاه داده روی سرور نگهداری می‌شود و
+                        نیازی به نصب نرم‌افزار روی کلاینت‌ها نیست.
+                      </div>
+                    }
+                  />
+                  <Row gutter={12}>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="network_mode" label="نقش این رایانه">
+                        <Select options={[{ value: 'server', label: 'سرور (پایگاه داده میزبان)' }, { value: 'client', label: 'کلاینت' }]} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={16}>
+                      <Form.Item name="network_db_path" label="مسیر پایگاه داده سرور" tooltip="در حالت کلاینت، آدرس سرور داده‌ها">
+                        <Input placeholder="\\SERVER\\anbardari\\data\\inventory.db" />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  <div className="anb-muted" style={{ fontSize: 12 }}>
+                    برای اجرا روی سرور: <Text code>npm run build && npm start</Text> — برنامه روی پورت 3000 و همه کارت‌های شبکه گوش می‌دهد.
+                  </div>
+                </Card>
+              ),
+            },
+            {
+              key: 'theme',
+              label: 'پوسته',
+              children: (
+                <Card size="small" className="anb-card">
+                  <Row gutter={16}>
+                    <Col xs={24} md={12}>
+                      <Form.Item name="theme_color" label="رنگ اصلی">
+                        <Select options={THEMES.map((t) => ({ value: t.value, label: <Space><Tag color={t.value} /> {t.label}</Space> }))} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={12}>
+                      <Form.Item name="theme_dark" label="پوسته تاریک" valuePropName="checked"><Switch /></Form.Item>
+                    </Col>
+                  </Row>
+                  <Divider orientation="right" style={{ fontSize: 12 }}>پنل پیامکی (اختیاری)</Divider>
+                  <Row gutter={16}>
+                    <Col xs={24} md={6}><Form.Item name="sms_enabled" label="فعال‌سازی پنل پیامکی" valuePropName="checked"><Switch /></Form.Item></Col>
+                    <Col xs={24} md={6}><Form.Item name="sms_provider" label="نام شرکت ارائه‌دهنده"><Input /></Form.Item></Col>
+                    <Col xs={24} md={6}><Form.Item name="sms_sender" label="شماره فرستنده"><Input /></Form.Item></Col>
+                    <Col xs={24} md={6}><Form.Item name="sms_username" label="نام کاربری پنل"><Input /></Form.Item></Col>
+                  </Row>
+                </Card>
+              ),
+            },
+          ]}
+        />
+      </Form>
+    </div>
+  );
+}

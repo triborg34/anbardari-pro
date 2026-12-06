@@ -1,0 +1,168 @@
+import { NextRequest } from 'next/server';
+import bcrypt from 'bcryptjs';
+import { all, one, run } from '@/lib/db';
+import { entityFor } from '@/lib/entities';
+import { requireUser, logAudit } from '@/lib/auth';
+import { fail, ok } from '@/lib/api';
+
+export const dynamic = 'force-dynamic';
+
+type Ctx = { params: Promise<{ entity: string }> };
+
+export async function GET(req: NextRequest, ctx: Ctx) {
+  try {
+    const { entity } = await ctx.params;
+    const def = entityFor(entity);
+    await requireUser(def.module);
+    const sp = req.nextUrl.searchParams;
+    const filters: Record<string, any> = {};
+    sp.forEach((v, k) => (filters[k] = v));
+    const { sql, params } = def.list(filters);
+    return ok({ rows: all(sql, ...params) });
+  } catch (e: any) {
+    return fail(e.message || 'خطا', e.status || 500);
+  }
+}
+
+function pick(body: any, fields: string[]) {
+  const out: Record<string, any> = {};
+  for (const f of fields) if (body[f] !== undefined) out[f] = body[f];
+  return out;
+}
+
+export async function POST(req: NextRequest, ctx: Ctx) {
+  try {
+    const { entity } = await ctx.params;
+    const def = entityFor(entity);
+    const user = await requireUser(def.module);
+    const body = await req.json();
+    for (const r of def.required || []) {
+      if (body[r] === undefined || body[r] === null || body[r] === '') return fail(`فیلد ${r} الزامی است`);
+    }
+    const data = pick(body, def.fields);
+
+    if (entity === 'users') {
+      if (!body.password) return fail('رمز عبور الزامی است');
+      data.password_hash = bcrypt.hashSync(String(body.password), 10);
+      data.created_at = new Date().toISOString();
+      if (Array.isArray(data.permissions)) data.permissions = JSON.stringify(data.permissions);
+      if (data.is_admin !== undefined) data.is_admin = data.is_admin ? 1 : 0;
+      const cols = Object.keys(data);
+      const info = run(
+        `INSERT INTO users (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+        ...cols.map((c) => data[c])
+      );
+      logAudit(user, 'ایجاد کاربر', 'users', `کاربر ${data.username}`);
+      return ok({ id: Number(info.lastInsertRowid) });
+    }
+
+    if (entity === 'products') {
+      data.created_at = new Date().toISOString();
+    }
+    if (entity === 'persons') {
+      data.created_at = new Date().toISOString();
+      if (data.suspended === undefined) data.suspended = 0;
+    }
+    if (Array.isArray(data.permissions)) data.permissions = JSON.stringify(data.permissions);
+    if (typeof data.suspended === 'boolean') data.suspended = data.suspended ? 1 : 0;
+    if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
+    if (entity === 'warehouses' && data.active === undefined) data.active = 1;
+
+    const cols = Object.keys(data);
+    const info = run(
+      `INSERT INTO ${def.table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+      ...cols.map((c) => data[c])
+    );
+    const id = Number(info.lastInsertRowid);
+
+    if (entity === 'products') {
+      const whs = all<any>('SELECT id FROM warehouses');
+      for (const w of whs) {
+        run('INSERT OR IGNORE INTO warehouse_items (warehouse_id, product_id) VALUES (?,?)', w.id, id);
+      }
+    }
+
+    logAudit(user, 'درج رکورد', def.module, `${entity}: ${data.name || data.username || id}`);
+    return ok({ id });
+  } catch (e: any) {
+    return fail(e.message || 'خطا', e.status || 500);
+  }
+}
+
+export async function PUT(req: NextRequest, ctx: Ctx) {
+  try {
+    const { entity } = await ctx.params;
+    const def = entityFor(entity);
+    const user = await requireUser(def.module);
+    const body = await req.json();
+    const id = Number(body.id);
+    if (!id) return fail('شناسه الزامی است');
+    const data = pick(body, def.fields);
+
+    if (entity === 'users') {
+      if (body.password) data.password_hash = bcrypt.hashSync(String(body.password), 10);
+      if (Array.isArray(data.permissions)) data.permissions = JSON.stringify(data.permissions);
+      if (data.is_admin !== undefined) data.is_admin = data.is_admin ? 1 : 0;
+      if (data.active !== undefined) data.active = data.active ? 1 : 0;
+      if (id === 1 && data.is_admin === 0) return fail('مدیر اصلی سیستم را نمی‌توان تغییر داد');
+    }
+    if (typeof data.suspended === 'boolean') data.suspended = data.suspended ? 1 : 0;
+    if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
+
+    const cols = Object.keys(data);
+    if (!cols.length) return fail('داده‌ای برای ویرایش وجود ندارد');
+    run(
+      `UPDATE ${def.table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`,
+      ...cols.map((c) => data[c]),
+      id
+    );
+    logAudit(user, 'ویرایش رکورد', def.module, `${entity}#${id}: ${data.name || data.username || ''}`);
+    return ok();
+  } catch (e: any) {
+    return fail(e.message || 'خطا', e.status || 500);
+  }
+}
+
+export async function DELETE(req: NextRequest, ctx: Ctx) {
+  try {
+    const { entity } = await ctx.params;
+    const def = entityFor(entity);
+    const user = await requireUser(def.module);
+    const id = Number(req.nextUrl.searchParams.get('id'));
+    if (!id) return fail('شناسه الزامی است');
+
+    if (entity === 'users') {
+      if (id === 1) return fail('مدیر اصلی سیستم قابل حذف نیست');
+      if (id === user.id) return fail('کاربر جاری قابل حذف نیست');
+    }
+    if (entity === 'persons') {
+      const used = one<any>('SELECT COUNT(*) c FROM documents WHERE person_id = ?', id);
+      if (used && used.c > 0) return fail('این شخص در اسناد استفاده شده و قابل حذف نیست (از قطع همکاری استفاده کنید)');
+    }
+    if (entity === 'warehouses') {
+      const used = one<any>(
+        `SELECT (SELECT COUNT(*) FROM documents WHERE warehouse_id = ? OR warehouse2_id = ? OR raw_warehouse_id = ? OR product_warehouse_id = ?) AS c`,
+        id, id, id, id
+      );
+      if (used && used.c > 0) return fail('این انبار در اسناد استفاده شده؛ آن را غیرفعال کنید');
+    }
+    if (entity === 'products') {
+      const used = one<any>('SELECT COUNT(*) c FROM document_items WHERE product_id = ?', id);
+      if (used && used.c > 0) return fail('این کالا در اسناد استفاده شده و قابل حذف نیست');
+    }
+    if (entity === 'product_groups') {
+      const subs = all<any>('SELECT id FROM product_subgroups WHERE group_id = ?', id);
+      for (const s of subs) run('DELETE FROM products WHERE subgroup_id = ?', s.id);
+      run('DELETE FROM product_subgroups WHERE group_id = ?', id);
+    }
+    if (entity === 'product_subgroups') {
+      run('DELETE FROM products WHERE subgroup_id = ?', id);
+    }
+    if (entity === 'persons') run('DELETE FROM movements WHERE person_id = ? AND document_id IS NULL', id);
+    run(`DELETE FROM ${def.table} WHERE id = ?`, id);
+    logAudit(user, 'حذف رکورد', def.module, `${entity}#${id}`);
+    return ok();
+  } catch (e: any) {
+    return fail(e.message || 'خطا', e.status || 500);
+  }
+}
