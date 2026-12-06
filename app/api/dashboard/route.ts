@@ -1,5 +1,5 @@
 import { all, one } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requireUser, can } from '@/lib/auth';
 import { fail, ok } from '@/lib/api';
 import { stockRows } from '@/lib/stock';
 
@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    await requireUser('dashboard');
+    const user = await requireUser('dashboard');
     const counts = {
       persons: one<any>('SELECT COUNT(*) c FROM persons')?.c || 0,
       products: one<any>('SELECT COUNT(*) c FROM products')?.c || 0,
@@ -39,7 +39,26 @@ export async function GET() {
        GROUP BY module ORDER BY c DESC LIMIT 10`
     );
 
-    return ok({ counts: { ...counts, totalStock, stockRows: rows.length }, lowStock, recent, byModule });
+    let warehouses: any[] = [];
+    if (can(user, 'manager')) {
+      const map = new Map<string, any>();
+      for (const r of rows) {
+        const k = String(r.warehouse_id);
+        const cur = map.get(k) || { warehouse_id: r.warehouse_id, warehouse_name: r.warehouse_name, product_count: 0, total_qty: 0, low_count: 0, zero_count: 0 };
+        cur.product_count += 1;
+        cur.total_qty += Number(r.stock || 0);
+        if (Number(r.min_qty) > 0 && Number(r.stock) < Number(r.min_qty)) cur.low_count += 1;
+        if (Number(r.stock) === 0) cur.zero_count += 1;
+        map.set(k, cur);
+      }
+      warehouses = [...map.values()].sort((a, b) => String(a.warehouse_name).localeCompare(String(b.warehouse_name), 'fa'));
+    }
+
+    return ok({
+      counts: { ...counts, totalStock, stockRows: rows.length },
+      lowStock, recent, byModule, warehouses,
+      canManage: can(user, 'manager'),
+    });
   } catch (e: any) {
     return fail(e.message, e.status || 500);
   }

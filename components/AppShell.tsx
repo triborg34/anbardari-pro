@@ -11,10 +11,11 @@ import {
   SwapOutlined, ExperimentOutlined, FileTextOutlined, SettingOutlined, HistoryOutlined,
   DatabaseOutlined, UserOutlined, LogoutOutlined, KeyOutlined, LockOutlined, SolutionOutlined,
   BarChartOutlined, ShopOutlined as ShopIcon, ToolOutlined, TagsOutlined, PartitionOutlined,
-  ArrowLeftOutlined, MenuOutlined, ScanOutlined, DashboardOutlined, ImportOutlined,
+  ArrowLeftOutlined, MenuOutlined, ScanOutlined, DashboardOutlined, ImportOutlined, ApartmentOutlined,
   FireOutlined, CloudDownloadOutlined, InboxOutlined as Inbox, ExportOutlined, ShoppingCartOutlined,
 } from '@ant-design/icons';
 import { formatJalaliLong } from '@/lib/format';
+import GlobalSearch from '@/components/GlobalSearch';
 
 const { Header, Sider, Content } = Layout;
 
@@ -60,7 +61,10 @@ const NAV: { title: string; items: NavItem[] }[] = [
   },
   {
     title: 'گزارشات',
-    items: [{ key: '/reports', label: 'گزارشات', icon: <BarChartOutlined />, module: 'reports' }],
+    items: [
+      { key: '/reports', label: 'گزارشات', icon: <BarChartOutlined />, module: 'reports' },
+      { key: '/manager', label: 'نمای مدیریت انبارها', icon: <ApartmentOutlined />, module: 'manager' },
+    ],
   },
   {
     title: 'مدیریت',
@@ -142,7 +146,7 @@ export default function AppShell({
   const selected = useMemo(() => {
     if (pathname.startsWith('/documents/')) return pathname;
     const match = ['/persons', '/person-groups', '/warehouses', '/units', '/products', '/formulas', '/stock',
-      '/quick-issue', '/reports', '/users', '/audit', '/backup', '/settings', '/tools', '/dashboard'].find(
+      '/quick-issue', '/reports', '/manager', '/users', '/audit', '/backup', '/settings', '/tools', '/dashboard'].find(
       (p) => pathname === p || pathname.startsWith(p + '/')
     );
     return match || pathname;
@@ -200,6 +204,7 @@ export default function AppShell({
             <Tag color="blue" style={{ marginInlineStart: 8 }}>تحت شبکه</Tag>
           </div>
           <div className="anb-header-right">
+            {(user.is_admin || user.permissions.includes('manager')) && <GlobalSearch />}
             <span className="anb-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</span>
             <Dropdown
               menu={{

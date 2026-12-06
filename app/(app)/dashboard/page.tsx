@@ -7,7 +7,7 @@ import {
   TeamOutlined, AppstoreOutlined, ShopOutlined, InboxOutlined, ExportOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import { apiGet } from '@/lib/client';
-import { faNum, formatJalali, money } from '@/lib/format';
+import { faNum, formatJalali, money, num } from '@/lib/format';
 import { DOC_TYPES } from '@/lib/docsClient';
 import { moduleLabel } from '@/lib/modules';
 
@@ -119,6 +119,48 @@ export default function DashboardPage() {
           </Card>
         </Col>
       </Row>
+
+      {data.canManage && (
+        <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
+          <Col span={24}>
+            <Card
+              size="small"
+              className="anb-card"
+              title="خلاصه همه انبارها (نمای مدیریت)"
+              extra={<Link href="/manager"><Button size="small" type="primary">گزارش کامل و جستجو</Button></Link>}
+              styles={{ body: { padding: 0 } }}
+            >
+              <Table
+                size="small"
+                rowKey="warehouse_id"
+                pagination={false}
+                dataSource={data.warehouses || []}
+                locale={{ emptyText: 'انباری تعریف نشده است' }}
+                columns={[
+                  { title: 'انبار', dataIndex: 'warehouse_name' },
+                  { title: 'اقلام کالا', dataIndex: 'product_count', width: 110, render: (v: any) => faNum(v) },
+                  { title: 'مجموع موجودی', dataIndex: 'total_qty', width: 140, render: (v: any) => <b>{faNum(num(v))}</b> },
+                  {
+                    title: 'زیر حداقل', dataIndex: 'low_count', width: 110,
+                    render: (v: any) => (Number(v) ? <Tag color="red">{faNum(v)}</Tag> : <Tag color="green">۰</Tag>),
+                  },
+                  { title: 'ناموجود', dataIndex: 'zero_count', width: 110, render: (v: any) => faNum(v) },
+                  {
+                    title: '',
+                    key: 'go',
+                    width: 90,
+                    render: (_: any, r: any) => (
+                      <Link href={`/manager/?warehouse=${r.warehouse_id}`}>
+                        <Button size="small" type="link">مشاهده</Button>
+                      </Link>
+                    ),
+                  },
+                ]}
+              />
+            </Card>
+          </Col>
+        </Row>
+      )}
     </div>
   );
 }
