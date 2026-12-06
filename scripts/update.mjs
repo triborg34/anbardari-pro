@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { loadConfig, dbPath, saveConfig, pkgVersion, ROOT } from './config.mjs';
+import { checkSqlite } from './sqlite-check.mjs';
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
@@ -111,10 +112,32 @@ async function main() {
     console.log(`   npm run update-wizard -- --yes\n`);
   }
 
-  /* ---------- 3) وابستگی‌ها ---------- */
-  step(3, 'نصب وابستگی‌ها');
+  /* ---------- 3) وابستگی‌ها و موتور SQLite ---------- */
+  step(3, 'نصب وابستگی‌ها و بررسی موتور SQLite');
   sh('npm install --no-audit --no-fund', 'npm install');
   ok('وابستگی‌ها به‌روز شد');
+
+  let sqliteChoice = cfg.sqlite || 'auto';
+  let sq = checkSqlite();
+  console.log(`  ${c.dim}Node ${sq.node} | ${sq.glibc}${c.reset}`);
+  if (sq.better) ok('better-sqlite3 سالم است');
+  else {
+    warn(`better-sqlite3 بارگذاری نشد: ${(sq.error || '').slice(0, 110)}`);
+    if (sq.nodeSqlite) {
+      info('موتور داخلی node:sqlite استفاده می‌شود (بدون کامپایل).');
+      sqliteChoice = 'node';
+    } else if (await confirm('کامپایل better-sqlite3 از سورس تلاش شود؟ (نیازمند gcc/make/python3)', true)) {
+      sh('npm rebuild better-sqlite3 --build-from-source', 'npm rebuild better-sqlite3');
+      sq = checkSqlite();
+      if (sq.better) ok('better-sqlite3 با موفقیت کامپایل شد');
+      else die('کامپایل ناموفق بود و node:sqlite هم در دسترس نیست. Node.js 22.5+ نصب کنید.');
+    } else {
+      die('هیچ موتور SQLite سالمی وجود ندارد. Node.js 22.5+ نصب کنید یا npm run fix-sqlite را اجرا کنید.');
+    }
+  }
+  if (sqliteChoice === 'better' && !sq.better) sqliteChoice = sq.nodeSqlite ? 'node' : 'auto';
+  if (sqliteChoice === 'node' && !sq.nodeSqlite) sqliteChoice = 'auto';
+  info(`موتور SQLite: ${sqliteChoice === 'auto' ? 'خودکار' : sqliteChoice === 'node' ? 'node:sqlite (داخلی)' : 'better-sqlite3'}`);
 
   /* ---------- 4) ساخت ---------- */
   step(4, 'ساخت نسخه جدید');
@@ -129,14 +152,15 @@ async function main() {
   step(5, 'همگام‌سازی ساختار پایگاه داده');
   try {
     process.env.ANB_DATA_DIR = cfg.dataDir;
-    const { default: Database } = await import('better-sqlite3');
+    if (sqliteChoice === 'node') process.env.ANB_SQLITE = 'node:sqlite';
+    const { openSqlite } = await import('./sqlite-open.mjs');
     const sql = fs.readFileSync(path.join(ROOT, 'lib', 'schema.sql'), 'utf8');
     if (fs.existsSync(dbPath(cfg))) {
-      const db = new Database(dbPath(cfg));
+      const db = openSqlite(dbPath(cfg), sqliteChoice);
       db.exec(sql);
-      db.pragma('wal_checkpoint(TRUNCATE)');
+      db.walCheckpoint();
       db.close();
-      ok('ساختار پایگاه داده با نسخه جدید همگام شد (بدون حذف داده)');
+      ok(`ساختار پایگاه داده با موتور ${db.engine} همگام شد (بدون حذف داده)`);
     } else {
       info('پایگاه داده‌ای موجود نیست؛ در اجرای بعدی خودکار ساخته می‌شود.');
     }
@@ -144,7 +168,7 @@ async function main() {
     warn('همگام‌سازی خودکار انجام نشد: ' + e.message);
   }
 
-  saveConfig({ ...cfg, version: pkgVersion() });
+  saveConfig({ ...cfg, sqlite: sqliteChoice, version: pkgVersion() });
 
   /* ---------- 6) اجرای مجدد ---------- */
   step(6, 'اجرای مجدد سرور');

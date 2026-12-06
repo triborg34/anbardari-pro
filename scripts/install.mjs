@@ -58,7 +58,7 @@ async function choose(label, options, defIndex = 0) {
 }
 
 function step(n, m) {
-  console.log(`\n${c.bold}${c.blue}[${n}/7]${c.reset} ${c.bold}${m}${c.reset}`);
+  console.log(`\n${c.bold}${c.blue}[${n}/8]${c.reset} ${c.bold}${m}${c.reset}`);
 }
 
 function run(cmd, label) {
@@ -86,12 +86,28 @@ async function main() {
   step(2, 'پورت و دسترسی شبکه');
   const existing = fs.existsSync(path.join(ROOT, 'server.config.json')) ? loadConfig() : null;
   let port = Number(opt('port', '')) || 0;
+  let portAttempts = 0;
   while (!port) {
-    const a = await ask('پورت سرور (1-65535)', String(existing?.port || DEFAULTS.port));
+    const defaultPort = String(existing?.port || DEFAULTS.port);
+    const a = NON_INTERACTIVE ? String(opt('port', '') || defaultPort) : await ask('پورت سرور (1-65535)', defaultPort);
     const n = Number(a);
-    if (!Number.isInteger(n) || n < 1 || n > 65535) { warn('عدد پورت معتبر نیست.'); continue; }
+    if (!Number.isInteger(n) || n < 1 || n > 65535) {
+      warn('عدد پورت معتبر نیست.');
+      if (NON_INTERACTIVE) die('پورت وارد‌شده معتبر نیست.');
+      continue;
+    }
     if (!(await portFree(n))) {
       warn(`پورت ${n} در حال استفاده است.`);
+      if (NON_INTERACTIVE) {
+        let alt = 0;
+        for (let i = 1; i <= 30; i++) if (await portFree(n + i)) { alt = n + i; break; }
+        if (!alt) die(`پورت ${n} اشغال است و پورت آزادی نزدیک آن پیدا نشد؛ با --port پورت دیگری بدهید.`);
+        info(`پورت آزاد جایگزین انتخاب شد: ${alt}`);
+        port = alt;
+        break;
+      }
+      portAttempts += 1;
+      if (portAttempts > 20) die('تعداد تلاش‌های ناموفق زیاد شد؛ پورت آزاد بدهید.');
       if (!(await confirm('پورت دیگری انتخاب کنید؟', true))) { port = n; break; }
       continue;
     }
@@ -131,13 +147,64 @@ async function main() {
   const companyAddress = opt('company-address', '') || (await ask('آدرس', existing?.company?.address || ''));
   ok(`مشخصات: ${companyName}`);
 
-  /* ---------- 6) نصب و ساخت ---------- */
-  step(6, 'نصب وابستگی‌ها و ساخت برنامه');
+  /* ---------- 6) وابستگی‌ها و موتور SQLite ---------- */
+  step(6, 'نصب وابستگی‌ها و انتخاب موتور SQLite');
   const needInstall = !fs.existsSync(path.join(ROOT, 'node_modules', 'next')) || flag('reinstall');
   if (flag('skip-install')) info('نصب وابستگی‌ها رد شد (--skip-install)');
   else if (needInstall) run('npm install --no-audit --no-fund', 'npm install');
   else ok('وابستگی‌ها از قبل نصب شده‌اند (برای اجبار: --reinstall)');
 
+  let sq = checkSqlite();
+  console.log(`  ${c.dim}Node ${sq.node} | ${sq.glibc}${c.reset}`);
+  if (sq.better) ok('better-sqlite3 قابل استفاده است (سریع‌ترین موتور)');
+  else warn(`better-sqlite3 بارگذاری نشد: ${sq.error.slice(0, 110)}`);
+  sq.nodeSqlite ? ok('موتور داخلی node:sqlite در دسترس است') : warn('موتور داخلی node:sqlite در دسترس نیست (Node < 22.5)');
+
+  let sqliteChoice = String(opt('sqlite', '') || existing?.sqlite || '').toLowerCase();
+  if (!sqliteChoice) {
+    if (sq.better && sq.nodeSqlite) {
+      const pick = await choose('موتور پایگاه داده (SQLite)', [
+        { label: 'خودکار', hint: 'بهترین موتور در دسترس — پیشنهادی' },
+        { label: 'better-sqlite3', hint: 'سریع‌ترین، نیازمند باینری بومی سالم' },
+        { label: 'node:sqlite (داخلی Node)', hint: 'بدون کامپایل و مستقل از GLIBC' },
+      ], 0);
+      sqliteChoice = pick.label === 'better-sqlite3' ? 'better' : pick.label.startsWith('node:sqlite') ? 'node' : 'auto';
+    } else if (sq.better) {
+      sqliteChoice = 'better';
+    } else if (sq.nodeSqlite) {
+      sqliteChoice = 'node';
+    } else {
+      die('هیچ موتور SQLite در دسترس نیست. Node.js 22.5+ نصب کنید یا: npm run fix-sqlite');
+    }
+  }
+
+  if (!sq.better && sqliteChoice === 'better') {
+    if (await confirm('کامپایل better-sqlite3 از سورس تلاش شود؟ (نیازمند gcc/make/python3)', true)) {
+      try {
+        run('npm rebuild better-sqlite3 --build-from-source', 'npm rebuild better-sqlite3');
+        sq = checkSqlite();
+        if (sq.better) ok('better-sqlite3 با موفقیت کامپایل شد');
+        else {
+          warn('کامپایل ناموفق بود؛ به موتور داخلی node:sqlite سوییچ می‌کنم.');
+          sqliteChoice = sq.nodeSqlite ? 'node' : 'auto';
+        }
+      } catch {
+        warn('کامپایل ناموفق بود؛ به موتور داخلی node:sqlite سوییچ می‌کنم.');
+        sqliteChoice = sq.nodeSqlite ? 'node' : 'auto';
+      }
+    } else if (sq.nodeSqlite) {
+      sqliteChoice = 'node';
+    }
+  }
+  if (sqliteChoice === 'better' && !sq.better) sqliteChoice = sq.nodeSqlite ? 'node' : 'auto';
+  if (sqliteChoice === 'node' && !sq.nodeSqlite) {
+    warn('node:sqlite در دسترس نیست؛ خودکار انتخاب می‌شود.');
+    sqliteChoice = 'auto';
+  }
+  ok(`موتور SQLite انتخاب‌شده: ${sqliteChoice === 'auto' ? 'خودکار' : sqliteChoice === 'node' ? 'node:sqlite (داخلی)' : 'better-sqlite3'}`);
+
+  /* ---------- 7) ساخت برنامه ---------- */
+  step(7, 'ساخت برنامه');
   if (flag('skip-build')) {
     if (fs.existsSync(path.join(ROOT, '.next', 'BUILD_ID'))) info('ساخت برنامه رد شد (--skip-build)');
     else die('ساخت برنامه وجود ندارد؛ --skip-build را بردارید.');
@@ -146,8 +213,8 @@ async function main() {
     ok('ساخت برنامه انجام شد');
   }
 
-  /* ---------- 7) پایگاه داده و تنظیمات ---------- */
-  step(7, 'ایجاد پایگاه داده و ثبت تنظیمات');
+  /* ---------- 8) پایگاه داده و تنظیمات ---------- */
+  step(8, 'ایجاد پایگاه داده و ثبت تنظیمات');
   const secret = existing?.secret || newSecret();
   const cfg = {
     ...DEFAULTS,
@@ -157,6 +224,7 @@ async function main() {
     dataDir,
     secret,
     autoBackupHours,
+    sqlite: sqliteChoice,
     company: { name: companyName, phone: companyPhone, address: companyAddress },
     version: pkgVersion(),
     installedAt: existing?.installedAt || new Date().toISOString(),
@@ -165,9 +233,11 @@ async function main() {
   ok(`فایل تنظیمات: server.config.json`);
 
   process.env.ANB_DATA_DIR = dataDir;
-  const { default: Database } = await import('better-sqlite3');
+  if (sqliteChoice === 'node') process.env.ANB_SQLITE = 'node:sqlite';
   const { default: bcrypt } = await import('bcryptjs');
-  const db = new Database(dbPath(cfg));
+  const { openSqlite } = await import('./sqlite-open.mjs');
+  const db = openSqlite(dbPath(cfg), sqliteChoice);
+  ok(`پایگاه داده با موتور ${db.engine} باز شد`);
   db.exec(fs.readFileSync(path.join(ROOT, 'lib', 'schema.sql'), 'utf8'));
   const now = new Date().toISOString();
   const existingUser = db.prepare('SELECT id FROM users WHERE username = ?').get(adminUser);
@@ -188,23 +258,9 @@ async function main() {
   upsert.run('company_address', companyAddress);
   upsert.run('network_mode', 'server');
   upsert.run('auto_backup_hours', String(autoBackupHours));
-  db.pragma('wal_checkpoint(TRUNCATE)');
+  db.walCheckpoint();
   db.close();
   ok('پایگاه داده آماده است');
-
-  /* ---------- موتور پایگاه داده ---------- */
-  const sq = checkSqlite();
-  if (sq.better) ok('موتور پایگاه داده: better-sqlite3');
-  else if (sq.nodeSqlite) {
-    warn('better-sqlite3 روی این سرور بارگذاری نشد (اغلب به دلیل GLIBC قدیمی).');
-    info(`برنامه به‌صورت خودکار از موتور داخلی node:sqlite استفاده می‌کند — بدون نیاز به کامپایل.`);
-    console.log(`   ${c.dim}${sq.error.slice(0, 140)}${c.reset}`);
-  } else {
-    warn('better-sqlite3 بارگذاری نشد و node:sqlite هم در دسترس نیست.');
-    console.log(`   ${c.dim}${sq.error.slice(0, 140)}${c.reset}`);
-    console.log(`   راه‌حل ۱: نصب Node.js 22.5+`);
-    console.log(`   راه‌حل ۲: نصب ابزار ساخت و سپس: npm rebuild better-sqlite3 --build-from-source`);
-  }
 
   /* ---------- سرویس ---------- */
   const wantService = await confirm('\nآیا سرویس سیستم‌عامل ساخته شود تا در بوت اجرا شود؟', !isWin ? false : false);
@@ -260,6 +316,7 @@ WantedBy=multi-user.target
   console.log(`  پایگاه داده     : ${dbPath(cfg)}`);
   console.log(`  کاربر مدیر      : ${adminUser}`);
   console.log(`  پشتیبان خودکار  : ${autoBackupHours ? `هر ${autoBackupHours} ساعت` : 'خاموش'}`);
+  console.log(`  موتور SQLite    : ${db.engine}`);
   if (serviceNote) console.log(`  سرویس           : ${serviceNote}`);
   console.log(`\n  ${c.bold}آدرس دسترسی:${c.reset}`);
   console.log(`    http://localhost:${port}`);

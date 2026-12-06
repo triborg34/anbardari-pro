@@ -104,8 +104,31 @@ class NodeSqliteAdapter {
   }
 }
 
+type Preference = 'auto' | 'better' | 'node';
+
+/** ترجیح موتور SQLite: از متغیر محیطی یا server.config.json */
+export function sqlitePreference(): Preference {
+  const env = String(process.env.ANB_SQLITE || '').toLowerCase();
+  if (env === 'node:sqlite' || env === 'node') return 'node';
+  if (env === 'better-sqlite3' || env === 'better') return 'better';
+  try {
+    const file = path.join(process.cwd(), 'server.config.json');
+    if (fs.existsSync(file)) {
+      const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const v = String(cfg.sqlite || 'auto').toLowerCase();
+      if (v === 'node' || v === 'node:sqlite') return 'node';
+      if (v === 'better' || v === 'better-sqlite3') return 'better';
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'auto';
+}
+
 export function openDatabase(file: string, forceDriver?: Driver): any {
-  const want = forceDriver || (process.env.ANB_SQLITE as Driver | undefined);
+  const pref = sqlitePreference();
+  const want: string =
+    forceDriver || (pref === 'node' ? 'node:sqlite' : pref === 'better' ? 'better-sqlite3' : 'auto');
   if (want !== 'node:sqlite') {
     try {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -118,6 +141,9 @@ export function openDatabase(file: string, forceDriver?: Driver): any {
       console.warn(
         `[sqlite] better-sqlite3 قابل بارگذاری نیست (${msg.slice(0, 120)}) — استفاده از موتور داخلی node:sqlite`
       );
+      if (pref === 'better') {
+        console.warn('[sqlite] ترجیح تنظیم‌شده better-sqlite3 بود؛ برای اجرای برنامه موتور داخلی انتخاب شد.');
+      }
       if (!fs.existsSync(path.dirname(file))) fs.mkdirSync(path.dirname(file), { recursive: true });
     }
   }

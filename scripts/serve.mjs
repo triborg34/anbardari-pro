@@ -25,10 +25,20 @@ process.env.ANB_SECRET = cfg.secret;
 process.env.PORT = String(cfg.port);
 process.env.HOSTNAME = cfg.host;
 process.env.NODE_ENV = 'production';
+if (cfg.sqlite === 'node' || cfg.sqlite === 'node:sqlite') process.env.ANB_SQLITE = 'node:sqlite';
+else if (cfg.sqlite === 'better' || cfg.sqlite === 'better-sqlite3') process.env.ANB_SQLITE = 'better-sqlite3';
+
+const engineLabel =
+  cfg.sqlite === 'node' || cfg.sqlite === 'node:sqlite'
+    ? 'SQLite داخلی Node (node:sqlite)'
+    : cfg.sqlite === 'better' || cfg.sqlite === 'better-sqlite3'
+      ? 'better-sqlite3 (باینری بومی)'
+      : 'خودکار (بهترین موتور در دسترس)';
 
 console.log('');
 console.log(`  انبارداری حرفه‌ای — نسخه ${pkgVersion()}`);
 console.log(`  پایگاه داده: ${path.join(cfg.dataDir, 'inventory.db')}`);
+console.log(`  موتور SQLite: ${engineLabel}`);
 console.log('  ─────────────────────────────────────────────');
 console.log(`  آدرس محلی    : http://localhost:${cfg.port}`);
 for (const ip of localIPs()) console.log(`  آدرس شبکه    : http://${ip}:${cfg.port}`);

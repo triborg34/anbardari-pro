@@ -13,6 +13,7 @@ export const DEFAULTS = {
   dataDir: 'data',
   secret: '',
   nodeEnv: 'production',
+  sqlite: 'auto',
   autoBackupHours: 0,
   serviceName: 'anbardari',
   company: {

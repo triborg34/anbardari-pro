@@ -52,7 +52,18 @@ else info(`پورت ${cfg.port} در حال استفاده است (احتمال�
 
 const sq = checkSqlite();
 console.log(`  GLIBC: ${sq.glibc}`);
-if (sq.better) ok('موتور پایگاه داده: better-sqlite3');
+console.log(`  موتور انتخاب‌شده در تنظیمات: ${cfg.sqlite === 'node' ? 'node:sqlite' : cfg.sqlite === 'better' ? 'better-sqlite3' : 'خودکار'}`);
+const configured = cfg.sqlite === 'node' ? 'node' : cfg.sqlite === 'better' ? 'better' : 'auto';
+const effective =
+  configured === 'node' && sq.nodeSqlite
+    ? 'node:sqlite'
+    : configured !== 'node' && sq.better
+      ? 'better-sqlite3'
+      : sq.nodeSqlite
+        ? 'node:sqlite (جایگزین)'
+        : 'ندارد';
+ok(`موتور مؤثر: ${effective}`);
+if (sq.better) info('better-sqlite3 در دسترس است');
 else if (sq.nodeSqlite) {
   warn('better-sqlite3 بارگذاری نشد — برنامه از موتور داخلی node:sqlite استفاده می‌کند');
   console.log(`  ${c.dim}${sq.error || ''}${c.reset}`);
