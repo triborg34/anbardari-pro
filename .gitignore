@@ -6,3 +6,4 @@ data/*.db-*
 backup
 *.log
 .env*
+server.config.json

@@ -307,7 +307,12 @@ export default function SettingsPage() {
                     </Col>
                   </Row>
                   <div className="anb-muted" style={{ fontSize: 12 }}>
-                    برای اجرا روی سرور: <Text code>npm run build && npm start</Text> — برنامه روی پورت 3000 و همه کارت‌های شبکه گوش می‌دهد.
+                    تغییر پورت و تنظیمات اتصال از طریق <Text code>install.bat</Text> (ویندوز) یا{' '}
+                    <Text code>./install.sh</Text> (لینوکس) انجام می‌شود؛ برای اجرای سرور: <Text code>npm start</Text>.
+                    به‌روزرسانی برنامه نیز با <Text code>update.bat</Text> / <Text code>./update.sh</Text> انجام می‌گیرد.
+                  </div>
+                  <div className="anb-muted" style={{ fontSize: 12, marginTop: 6 }}>
+                    بررسی سلامت نصب: <Text code>npm run doctor</Text> — وضعیت پورت، پایگاه داده، build و سرویس را نشان می‌دهد.
                   </div>
                 </Card>
               ),

@@ -1,0 +1,270 @@
+#!/usr/bin/env node
+/**
+ * جادوگر نصب سرور انبارداری
+ *   npm run install-wizard
+ *   node scripts/install.mjs --yes --port 3000 --host 0.0.0.0 --data data
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync, spawnSync } from 'node:child_process';
+import readline from 'node:readline/promises';
+import { stdin as input, stdout as output } from 'node:process';
+import { DEFAULTS, loadConfig, saveConfig, newSecret, dbPath, localIPs, portFree, pkgVersion, ROOT } from './config.mjs';
+
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(`--${name}`);
+const opt = (name, def = '') => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && args[i + 1] ? args[i + 1] : def;
+};
+const NON_INTERACTIVE = flag('yes') || flag('y') || !process.stdin.isTTY;
+
+const c = {
+  reset: '\x1b[0m', bold: '\x1b[1m', dim: '\x1b[2m',
+  green: '\x1b[32m', yellow: '\x1b[33m', red: '\x1b[31m', cyan: '\x1b[36m', blue: '\x1b[34m',
+};
+const ok = (m) => console.log(`${c.green}✔${c.reset} ${m}`);
+const info = (m) => console.log(`${c.cyan}ℹ${c.reset} ${m}`);
+const warn = (m) => console.log(`${c.yellow}!${c.reset} ${m}`);
+const die = (m) => { console.log(`${c.red}✖ ${m}${c.reset}`); process.exit(1); };
+const title = (m) => console.log(`\n${c.blue}${c.bold}${m}${c.reset}\n${c.dim}${'─'.repeat(58)}${c.reset}`);
+
+const rl = readline.createInterface({ input, output });
+async function ask(label, def) {
+  if (NON_INTERACTIVE) return def ?? '';
+  const suffix = def !== undefined && def !== '' ? `${c.dim} [${def}]${c.reset}` : '';
+  const a = (await rl.question(`${c.bold}${label}${c.reset}${suffix}: `)).trim();
+  return a === '' ? def ?? '' : a;
+}
+async function askHidden(label, def = '') {
+  if (NON_INTERACTIVE) return def;
+  const a = await rl.question(`${c.bold}${label}${c.reset}: `);
+  return a.trim() === '' ? def : a.trim();
+}
+async function confirm(label, def = true) {
+  if (NON_INTERACTIVE) return def;
+  const hint = def ? 'Y/n' : 'y/N';
+  const a = (await rl.question(`${c.bold}${label}${c.reset} ${c.dim}(${hint})${c.reset}: `)).trim().toLowerCase();
+  if (!a) return def;
+  return a === 'y' || a === 'yes' || a === 'b' || a === 'بله' || a === 'ب';
+}
+async function choose(label, options, defIndex = 0) {
+  console.log(`\n${c.bold}${label}${c.reset}`);
+  options.forEach((o, i) => console.log(`  ${c.cyan}${i + 1})${c.reset} ${o.label}${o.hint ? ` ${c.dim}— ${o.hint}${c.reset}` : ''}`));
+  const a = await ask('انتخاب', String(defIndex + 1));
+  const n = Number(a);
+  return options[Number.isFinite(n) && n >= 1 && n <= options.length ? n - 1 : defIndex];
+}
+
+function step(n, m) {
+  console.log(`\n${c.bold}${c.blue}[${n}/7]${c.reset} ${c.bold}${m}${c.reset}`);
+}
+
+function run(cmd, label) {
+  process.stdout.write(`${c.dim}   ${label || cmd} …${c.reset}\n`);
+  const r = spawnSync(cmd, { shell: true, stdio: 'inherit', env: process.env });
+  if (r.status !== 0) die(`دستور ناموفق بود: ${cmd}`);
+}
+
+async function main() {
+  console.log(`\n${c.bold}${c.cyan}╔══════════════════════════════════════════════════════╗`);
+  console.log(`║      جادوگر نصب سرور «انبارداری حرفه‌ای»              ║`);
+  console.log(`╚══════════════════════════════════════════════════════╝${c.reset}`);
+  console.log(`${c.dim}این جادوگر پورت، مسیر داده، کاربر مدیر و سرویس ویندوز/لینوکس را تنظیم می‌کند.${c.reset}`);
+
+  /* ---------- 1) بررسی پیش‌نیازها ---------- */
+  step(1, 'بررسی پیش‌نیازها');
+  const major = Number(process.versions.node.split('.')[0]);
+  if (major < 18) die(`Node.js ${process.versions.node} نصب است؛ حداقل نسخه 18 لازم است.`);
+  ok(`Node.js ${process.versions.node}`);
+  ok(`مسیر نصب: ${ROOT}`);
+  const isWin = process.platform === 'win32';
+  info(`سیستم‌عامل: ${isWin ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux'}`);
+
+  /* ---------- 2) پورت و دسترسی شبکه ---------- */
+  step(2, 'پورت و دسترسی شبکه');
+  const existing = fs.existsSync(path.join(ROOT, 'server.config.json')) ? loadConfig() : null;
+  let port = Number(opt('port', '')) || 0;
+  while (!port) {
+    const a = await ask('پورت سرور (1-65535)', String(existing?.port || DEFAULTS.port));
+    const n = Number(a);
+    if (!Number.isInteger(n) || n < 1 || n > 65535) { warn('عدد پورت معتبر نیست.'); continue; }
+    if (!(await portFree(n))) {
+      warn(`پورت ${n} در حال استفاده است.`);
+      if (!(await confirm('پورت دیگری انتخاب کنید؟', true))) { port = n; break; }
+      continue;
+    }
+    port = n;
+  }
+  ok(`پورت: ${port} ${(await portFree(port)) ? '' : c.yellow + '(اشغال است!)' + c.reset}`);
+
+  const hostMode = await choose('دسترسی از شبکه', [
+    { label: 'همه کارت‌های شبکه', hint: '0.0.0.0 — کلاینت‌های شبکه وصل می‌شوند (پیشنهادی)' },
+    { label: 'فقط همین رایانه', hint: '127.0.0.1 — امن‌تر، بدون دسترسی شبکه' },
+  ], 0);
+  const host = hostMode.label === 'همه کارت‌های شبکه' ? '0.0.0.0' : '127.0.0.1';
+  ok(`آدرس اتصال: ${host}`);
+
+  /* ---------- 3) محل داده و پشتیبان ---------- */
+  step(3, 'محل پایگاه داده و پشتیبان‌گیری');
+  const dataDirIn = opt('data', '') || (await ask('پوشه داده‌ها (نسبی یا مطلق)', existing?.dataDir?.replace(ROOT + path.sep, '') || 'data'));
+  const dataDir = path.isAbsolute(dataDirIn) ? dataDirIn : path.join(ROOT, dataDirIn);
+  fs.mkdirSync(dataDir, { recursive: true });
+  ok(`پایگاه داده: ${path.join(dataDir, 'inventory.db')}`);
+
+  const backupIn = await ask('پشتیبان خودکار هر چند ساعت (0 = خاموش)', String(existing?.autoBackupHours ?? 0));
+  const autoBackupHours = Math.max(0, Number(backupIn) || 0);
+  ok(`پشتیبان خودکار: ${autoBackupHours ? `هر ${autoBackupHours} ساعت` : 'خاموش'}`);
+
+  /* ---------- 4) کاربر مدیر ---------- */
+  step(4, 'کاربر مدیر سیستم');
+  const adminUser = opt('admin-user', '') || (await ask('نام کاربری مدیر', 'admin'));
+  const adminPass = opt('admin-pass', '') || (await askHidden('رمز عبور مدیر (خالی = admin)', 'admin'));
+  if (adminPass.length < 4) warn('رمز کوتاه است؛ حداقل ۴ کاراکتر پیشنهاد می‌شود.');
+  ok(`کاربر مدیر: ${adminUser}`);
+
+  /* ---------- 5) مشخصات شرکت ---------- */
+  step(5, 'مشخصات شرکت / فروشگاه (روی سربرگ چاپ‌ها می‌آید)');
+  const companyName = opt('company', '') || (await ask('نام شرکت', existing?.company?.name || 'شرکت نمونه'));
+  const companyPhone = opt('company-phone', '') || (await ask('تلفن', existing?.company?.phone || ''));
+  const companyAddress = opt('company-address', '') || (await ask('آدرس', existing?.company?.address || ''));
+  ok(`مشخصات: ${companyName}`);
+
+  /* ---------- 6) نصب و ساخت ---------- */
+  step(6, 'نصب وابستگی‌ها و ساخت برنامه');
+  const needInstall = !fs.existsSync(path.join(ROOT, 'node_modules', 'next')) || flag('reinstall');
+  if (flag('skip-install')) info('نصب وابستگی‌ها رد شد (--skip-install)');
+  else if (needInstall) run('npm install --no-audit --no-fund', 'npm install');
+  else ok('وابستگی‌ها از قبل نصب شده‌اند (برای اجبار: --reinstall)');
+
+  if (flag('skip-build')) {
+    if (fs.existsSync(path.join(ROOT, '.next', 'BUILD_ID'))) info('ساخت برنامه رد شد (--skip-build)');
+    else die('ساخت برنامه وجود ندارد؛ --skip-build را بردارید.');
+  } else {
+    run('npx next build', 'next build');
+    ok('ساخت برنامه انجام شد');
+  }
+
+  /* ---------- 7) پایگاه داده و تنظیمات ---------- */
+  step(7, 'ایجاد پایگاه داده و ثبت تنظیمات');
+  const secret = existing?.secret || newSecret();
+  const cfg = {
+    ...DEFAULTS,
+    ...(existing || {}),
+    port,
+    host,
+    dataDir,
+    secret,
+    autoBackupHours,
+    company: { name: companyName, phone: companyPhone, address: companyAddress },
+    version: pkgVersion(),
+    installedAt: existing?.installedAt || new Date().toISOString(),
+  };
+  saveConfig(cfg);
+  ok(`فایل تنظیمات: server.config.json`);
+
+  process.env.ANB_DATA_DIR = dataDir;
+  const { default: Database } = await import('better-sqlite3');
+  const { default: bcrypt } = await import('bcryptjs');
+  const db = new Database(dbPath(cfg));
+  db.exec(fs.readFileSync(path.join(ROOT, 'lib', 'schema.sql'), 'utf8'));
+  const now = new Date().toISOString();
+  const existingUser = db.prepare('SELECT id FROM users WHERE username = ?').get(adminUser);
+  const hash = bcrypt.hashSync(adminPass, 10);
+  if (existingUser) {
+    db.prepare('UPDATE users SET password_hash = ?, is_admin = 1, active = 1 WHERE id = ?').run(hash, existingUser.id);
+    info(`رمز کاربر «${adminUser}» به‌روزرسانی شد.`);
+  } else {
+    const count = db.prepare('SELECT COUNT(*) c FROM users').get().c;
+    db.prepare(
+      'INSERT INTO users (username, full_name, password_hash, is_admin, permissions, active, created_at) VALUES (?,?,?,1,?,1,?)'
+    ).run(adminUser, 'مدیر سیستم', hash, '[]', now);
+    info(count === 0 ? 'کاربر مدیر ساخته شد.' : `کاربر «${adminUser}» به کاربران اضافه شد.`);
+  }
+  const upsert = db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  upsert.run('company_name', companyName);
+  upsert.run('company_phone', companyPhone);
+  upsert.run('company_address', companyAddress);
+  upsert.run('network_mode', 'server');
+  upsert.run('auto_backup_hours', String(autoBackupHours));
+  db.pragma('wal_checkpoint(TRUNCATE)');
+  db.close();
+  ok('پایگاه داده آماده است');
+
+  /* ---------- سرویس ---------- */
+  const wantService = await confirm('\nآیا سرویس سیستم‌عامل ساخته شود تا در بوت اجرا شود؟', !isWin ? false : false);
+  let serviceNote = '';
+  if (wantService) {
+    if (isWin) {
+      const nssm = spawnSync('where', ['nssm'], { shell: true });
+      if (nssm.status === 0) {
+        run(`nssm install ${cfg.serviceName} "${process.execPath}" "scripts/serve.mjs"`, 'ثبت سرویس با NSSM');
+        run(`nssm set ${cfg.serviceName} AppDirectory "${ROOT}"`, 'تنظیم مسیر سرویس');
+        run(`nssm start ${cfg.serviceName}`, 'اجرای سرویس');
+        serviceNote = `سرویس «${cfg.serviceName}» با NSSM ساخته شد.`;
+        ok(serviceNote);
+      } else {
+        warn('NSSM نصب نیست. دستور زیر را در PowerShell با دسترسی Administrator اجرا کنید:');
+        console.log(`\n  nssm install ${cfg.serviceName} "${process.execPath}" "scripts\\serve.mjs"\n  nssm set ${cfg.serviceName} AppDirectory "${ROOT}"\n  nssm start ${cfg.serviceName}\n`);
+      }
+    } else {
+      const unit = `[Unit]
+Description=Anbardari Pro Inventory Server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=${ROOT}
+ExecStart=${process.execPath} ${path.join(ROOT, 'scripts', 'serve.mjs')}
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
+`;
+      const unitPath = `/etc/systemd/system/${cfg.serviceName}.service`;
+      try {
+        fs.writeFileSync(unitPath, unit);
+        execSync(`systemctl daemon-reload && systemctl enable --now ${cfg.serviceName}`, { stdio: 'inherit' });
+        serviceNote = `سرویس systemd «${cfg.serviceName}» فعال شد.`;
+        ok(serviceNote);
+      } catch {
+        const tmp = path.join(ROOT, `${cfg.serviceName}.service`);
+        fs.writeFileSync(tmp, unit);
+        warn('دسترسی root نبود؛ فایل سرویس ساخته شد. اجرا کنید:');
+        console.log(`\n  sudo cp ${tmp} /etc/systemd/system/${cfg.serviceName}.service\n  sudo systemctl daemon-reload\n  sudo systemctl enable --now ${cfg.serviceName}\n`);
+      }
+    }
+  }
+
+  /* ---------- خلاصه ---------- */
+  console.log(`\n${c.green}${c.bold}✔ نصب با موفقیت انجام شد${c.reset}`);
+  console.log(`\n  نسخه            : ${pkgVersion()}`);
+  console.log(`  پورت            : ${port}`);
+  console.log(`  پایگاه داده     : ${dbPath(cfg)}`);
+  console.log(`  کاربر مدیر      : ${adminUser}`);
+  console.log(`  پشتیبان خودکار  : ${autoBackupHours ? `هر ${autoBackupHours} ساعت` : 'خاموش'}`);
+  if (serviceNote) console.log(`  سرویس           : ${serviceNote}`);
+  console.log(`\n  ${c.bold}آدرس دسترسی:${c.reset}`);
+  console.log(`    http://localhost:${port}`);
+  if (host === '0.0.0.0') for (const ip of localIPs()) console.log(`    http://${ip}:${port}   ${c.dim}(از کلاینت‌های شبکه)${c.reset}`);
+  console.log(`\n${c.dim}برای اجرا:${c.reset} npm start        ${c.dim}(یا سرویس ساخته‌شده)${c.reset}`);
+  console.log(`${c.dim}برای به‌روزرسانی:${c.reset} npm run update-wizard\n`);
+
+  if (!NON_INTERACTIVE && !serviceNote) {
+    if (await confirm('همین حالا سرور اجرا شود؟', true)) {
+      rl.close();
+      const { spawn } = await import('node:child_process');
+      const child = spawn(process.execPath, [path.join(ROOT, 'scripts', 'serve.mjs')], { stdio: 'inherit', env: process.env });
+      child.on('exit', (code) => process.exit(code ?? 0));
+      return;
+    }
+  }
+  rl.close();
+}
+
+main().catch((e) => {
+  rl.close();
+  die(e?.message || String(e));
+});
