@@ -199,7 +199,40 @@ server.config.json  تنظیمات این نصب (git-ignore)
 
 ---
 
-## ۸) نکات چاپ
+## ۸) رفع خطای GLIBC (سرورهای قدیمی)
+
+اگر سرور خطای زیر را داد:
+
+```
+/lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.33' not found
+(required by .../node_modules/better-sqlite3/prebuilds/linux-x64.node)
+```
+
+یعنی باینری آماده‌ی `better-sqlite3` به GLIBC جدیدتری از سیستم شما نیاز دارد (مثلاً CentOS 7 / Debian 10 / Ubuntu 18).
+
+**راه‌حل ۱ — خودکار (به‌روزرسانی):** از نسخه 1.1.0 به بعد برنامه خودش موتور داخلی `node:sqlite` را جایگزین می‌کند و بدون کامپایل اجرا می‌شود (نیازمند Node.js 22.5+):
+
+```bash
+cd /root/anbardari-pro
+git pull && npm install && npm run build && npm start
+```
+
+وضعیت موتور استفاده‌شده: `GET /api/health` → فیلد `database` (`better-sqlite3` یا `node:sqlite`) و همچنین `npm run doctor`.
+
+**راه‌حل ۲ — کامپایل از سورس (اگر Node قدیمی‌تر است):**
+
+```bash
+apt-get install -y build-essential python3    # یا: yum groupinstall "Development Tools"
+npm run fix-sqlite
+```
+
+**راه‌حل ۳ — ارتقای Node.js به 22 LTS** و سپس `npm rebuild`.
+
+**راه‌حل ۴ — اجرای اجباری با موتور داخلی:** `ANB_SQLITE=node:sqlite npm start`
+
+> هر دو موتور روی یک فایل پایگاه داده کار می‌کنند؛ جابه‌جایی بین آن‌ها نیازی به تبدیل داده ندارد.
+
+## ۹) نکات چاپ
 
 در پنجره چاپ مرورگر:
 1. کاغذ **A4** یا **A5** (یا حرارتی برای رسید فروشگاه)

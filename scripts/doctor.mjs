@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadConfig, dbPath, localIPs, portFree, pkgVersion, ROOT, CONFIG_FILE } from './config.mjs';
+import { checkSqlite } from './sqlite-check.mjs';
 
 const c = { reset: '\x1b[0m', bold: '\x1b[1m', dim: '\x1b[2m', green: '\x1b[32m', yellow: '\x1b[33m', red: '\x1b[31m', cyan: '\x1b[36m' };
 const ok = (m) => console.log(`${c.green}✔${c.reset} ${m}`);
@@ -48,6 +49,18 @@ if (fs.existsSync(dbPath(cfg))) {
 const free = await portFree(cfg.port, cfg.host);
 if (free) ok(`پورت ${cfg.port} آزاد است (سرور در حال اجرا نیست)`);
 else info(`پورت ${cfg.port} در حال استفاده است (احتمالاً سرور در حال اجراست)`);
+
+const sq = checkSqlite();
+console.log(`  GLIBC: ${sq.glibc}`);
+if (sq.better) ok('موتور پایگاه داده: better-sqlite3');
+else if (sq.nodeSqlite) {
+  warn('better-sqlite3 بارگذاری نشد — برنامه از موتور داخلی node:sqlite استفاده می‌کند');
+  console.log(`  ${c.dim}${sq.error || ''}${c.reset}`);
+} else {
+  bad('هیچ موتور SQLite در دسترس نیست!');
+  console.log(`  ${c.dim}${sq.error || ''}${c.reset}`);
+  console.log('  راه‌حل: Node.js 22.5+ نصب کنید یا: npm rebuild better-sqlite3 --build-from-source');
+}
 
 const isWin = process.platform === 'win32';
 if (!isWin) {

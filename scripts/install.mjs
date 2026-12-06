@@ -10,6 +10,7 @@ import { execSync, spawnSync } from 'node:child_process';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { DEFAULTS, loadConfig, saveConfig, newSecret, dbPath, localIPs, portFree, pkgVersion, ROOT } from './config.mjs';
+import { checkSqlite } from './sqlite-check.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -190,6 +191,20 @@ async function main() {
   db.pragma('wal_checkpoint(TRUNCATE)');
   db.close();
   ok('پایگاه داده آماده است');
+
+  /* ---------- موتور پایگاه داده ---------- */
+  const sq = checkSqlite();
+  if (sq.better) ok('موتور پایگاه داده: better-sqlite3');
+  else if (sq.nodeSqlite) {
+    warn('better-sqlite3 روی این سرور بارگذاری نشد (اغلب به دلیل GLIBC قدیمی).');
+    info(`برنامه به‌صورت خودکار از موتور داخلی node:sqlite استفاده می‌کند — بدون نیاز به کامپایل.`);
+    console.log(`   ${c.dim}${sq.error.slice(0, 140)}${c.reset}`);
+  } else {
+    warn('better-sqlite3 بارگذاری نشد و node:sqlite هم در دسترس نیست.');
+    console.log(`   ${c.dim}${sq.error.slice(0, 140)}${c.reset}`);
+    console.log(`   راه‌حل ۱: نصب Node.js 22.5+`);
+    console.log(`   راه‌حل ۲: نصب ابزار ساخت و سپس: npm rebuild better-sqlite3 --build-from-source`);
+  }
 
   /* ---------- سرویس ---------- */
   const wantService = await confirm('\nآیا سرویس سیستم‌عامل ساخته شود تا در بوت اجرا شود؟', !isWin ? false : false);

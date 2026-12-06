@@ -1,10 +1,19 @@
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
 import bcrypt from 'bcryptjs';
+import { openDatabase } from './sqlite';
+import type { Driver } from './sqlite';
 
 const DATA_DIR = process.env.ANB_DATA_DIR || path.join(process.cwd(), 'data');
 export const DB_FILE = path.join(DATA_DIR, 'inventory.db');
+export function dbDriver(): Driver | string {
+  try {
+    return (getDb() as any).driver || 'better-sqlite3';
+  } catch {
+    return 'unknown';
+  }
+}
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -101,7 +110,7 @@ export function getDb(): Database.Database {
     cached = g.__anb_db;
     return cached;
   }
-  const db = new Database(DB_FILE);
+  const db = openDatabase(DB_FILE);
   db.exec(SCHEMA);
   seed(db);
   g.__anb_db = db;
