@@ -107,7 +107,7 @@ export default function SettingsPage() {
                 <Card size="small" className="anb-card">
                   <Row gutter={12}>
                     <Col xs={24} md={12}>
-                      <Form.Item name="company_name" label="نام شرکت / فروشگاه"><Input /></Form.Item>
+                      <Form.Item name="company_name" label="نام شرکت"><Input /></Form.Item>
                     </Col>
                     <Col xs={24} md={6}>
                       <Form.Item name="company_phone" label="تلفن"><Input /></Form.Item>

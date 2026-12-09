@@ -218,7 +218,7 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
     </td>
     <td class="c-col">
       <div class="doc-title">${esc(docTitle)}</div>
-      <div class="doc-sub">شرکت / فروشگاه ${esc(p.seller_name || st.company_name || '')}</div>
+      <div class="doc-sub">شرکت ${esc(p.seller_name || st.company_name || '')}</div>
     </td>
     <td class="l-col">${logo ? `<img class="logo-img" src="${esc(logo)}" alt="" />` : '&nbsp;'}</td>
   </tr></table>
@@ -309,7 +309,7 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
         <div class="area"></div>
       </td>
       <td style="width:50%">
-        <div class="sign-label">مهر و امضای فروشنده خدمات :</div>
+        <div class="sign-label">مهر و امضای فروشنده :</div>
         <div class="area">
           ${showSign ? stampImg + signImg : ''}
           ${showSign && who ? `<div class="who">${esc(who)}</div>` : ''}
