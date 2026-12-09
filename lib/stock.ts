@@ -1,4 +1,5 @@
 import { all, one } from './db';
+import { searchClause } from './search';
 
 export type StockFilters = {
   warehouse_id?: number | string;
@@ -15,12 +16,20 @@ export function stockRows(f: StockFilters = {}) {
   if (f.group_id) { where.push('pg.id = ?'); params.push(Number(f.group_id)); }
   if (f.subgroup_id) { where.push('psg.id = ?'); params.push(Number(f.subgroup_id)); }
   if (f.product_id) { where.push('p.id = ?'); params.push(Number(f.product_id)); }
-  if (f.q) { where.push('(p.name LIKE ? OR p.code LIKE ? OR p.barcode LIKE ?)'); params.push(`%${f.q}%`, `%${f.q}%`, `%${f.q}%`); }
+  if (f.q) {
+    // جستجو در نام، کد، بارکد، سریال و شرح کالا (چند کلمه‌ای)
+    const s = searchClause(['p.name', 'p.code', 'p.barcode', 'p.serial', 'p.description'], f.q);
+    if (s.clause) {
+      where.push(s.clause.replace(/^\s*AND\s*/, ''));
+      params.push(...s.params);
+    }
+  }
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
 
   const rows = all<any>(
     `SELECT p.id AS product_id, p.name AS product_name, p.code AS product_code, p.barcode,
-            p.serial, u.name AS unit_name, pg.name AS group_name, psg.name AS subgroup_name,
+            p.serial, p.description, p.price, p.has_price,
+            u.name AS unit_name, pg.name AS group_name, psg.name AS subgroup_name,
             w.id AS warehouse_id, w.name AS warehouse_name,
             COALESCE(wi.initial_qty,0) AS initial_qty, COALESCE(wi.min_qty,0) AS min_qty,
             COALESCE(wi.max_qty,0) AS max_qty, COALESCE(wi.location,'') AS location,

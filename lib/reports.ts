@@ -1,5 +1,6 @@
 import { all } from './db';
 import { stockRows } from './stock';
+import { searchClause } from './search';
 
 export type ReportFilters = {
   from?: string;
@@ -56,8 +57,11 @@ function movementRows(types: string[], f: ReportFilters, noteFilter?: string[]) 
     params.push(...noteFilter);
   }
   if (f.q) {
-    where.push('(p.name LIKE ? OR p.code LIKE ? OR m.number LIKE ?)');
-    params.push(`%${f.q}%`, `%${f.q}%`, `%${f.q}%`);
+    const s = searchClause(['p.name', 'p.code', 'p.serial', 'p.description', 'm.number', 'm.note'], f.q);
+    if (s.clause) {
+      where.push(s.clause.replace(/^\s*AND\s*/, ''));
+      params.push(...s.params);
+    }
   }
   return all<any>(
     `SELECT m.date, m.number, m.type, m.note, m.qty_in, m.qty_out,
@@ -94,7 +98,10 @@ export const REPORTS: ReportDef[] = [
     run: (f) => {
       const where: string[] = [];
       const params: any[] = [];
-      if (f.q) { where.push('(p.name LIKE ? OR p.code LIKE ? OR p.mobile LIKE ?)'); params.push(`%${f.q}%`, `%${f.q}%`, `%${f.q}%`); }
+      if (f.q) {
+        const s = searchClause(['p.name', 'p.code', 'p.mobile', 'p.phone', 'p.note'], f.q);
+        if (s.clause) { where.push(s.clause.replace(/^\s*AND\s*/, '')); params.push(...s.params); }
+      }
       return all<any>(
         `SELECT p.id, p.code, p.name, pg.name AS group_name, p.phone, p.mobile, p.address,
                 CASE WHEN p.suspended = 1 THEN 'قطع همکاری' ELSE 'فعال' END AS status

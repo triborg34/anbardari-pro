@@ -7,3 +7,7 @@ backup
 *.log
 .env*
 server.config.json
+
+# build artifacts
+tsconfig.tsbuildinfo
+.tmp-ref/

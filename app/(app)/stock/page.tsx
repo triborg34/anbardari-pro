@@ -2,9 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Tooltip, message } from 'antd';
-import { EditOutlined, ReloadOutlined, SearchOutlined, FileExcelOutlined, WarningOutlined } from '@ant-design/icons';
+import { EditOutlined, ReloadOutlined, SearchOutlined, FileExcelOutlined, WarningOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
 import { useLookups } from '@/lib/lookupsClient';
+import { addToCart } from '@/lib/proformaCart';
+import { useCan } from '@/lib/perm';
 import { faNum, num } from '@/lib/format';
 
 export default function StockPage() {
@@ -18,6 +20,7 @@ export default function StockPage() {
   const [editing, setEditing] = useState<any>(null);
   const [form] = Form.useForm();
   const [msg, ctx] = message.useMessage();
+  const canProforma = useCan('proformas');
 
   useEffect(() => {
     if (!warehouseId && lookups.warehouses.length) setWarehouseId(lookups.warehouses[0].id);
@@ -56,6 +59,23 @@ export default function StockPage() {
     } catch (e: any) {
       msg.error(e.message);
     }
+  }
+
+  /** افزودن کالاهای انبار به سبد پیش فاکتور */
+  function addToProforma(list: any[]) {
+    if (!list.length) return;
+    addToCart(
+      list.map((r) => ({
+        product_id: r.product_id,
+        code: r.product_code || '',
+        name: r.product_name,
+        description: r.description || '',
+        unit_name: r.unit_name || '',
+        qty: 1,
+        price: Number(r.has_price) === 1 ? Number(r.price) || 0 : 0,
+      }))
+    );
+    msg.success(`${faNum(list.length)} کالا به سبد پیش فاکتور اضافه شد`);
   }
 
   function exportCsv() {
@@ -100,10 +120,17 @@ export default function StockPage() {
           <Select allowClear placeholder="زیرگروه" style={{ width: 160 }} value={subgroupId} onChange={setSubgroupId}
             options={lookups.subgroups.filter((s: any) => !groupId || s.group_id === groupId).map((s: any) => ({ value: s.id, label: s.name }))}
             showSearch optionFilterProp="label" />
-          <Input allowClear prefix={<SearchOutlined />} placeholder="جستجوی کالا/کد/بارکد" style={{ width: 210 }} value={q}
+          <Input allowClear prefix={<SearchOutlined />} placeholder="جستجوی نام/شرح/کد/بارکد" style={{ width: 230 }} value={q}
             onChange={(e) => setQ(e.target.value)} onPressEnter={load} />
           <Button icon={<ReloadOutlined />} onClick={() => { setGroupId(undefined); setSubgroupId(undefined); setQ(''); load(); }}>بازخوانی</Button>
           <Button icon={<FileExcelOutlined />} onClick={exportCsv}>Excel</Button>
+          {canProforma ? (
+            <Tooltip title="همه ردیف‌های این جدول به سبد پیش فاکتور">
+              <Button icon={<ShoppingCartOutlined />} disabled={!rows.length} onClick={() => addToProforma(rows)}>
+                همه به پیش فاکتور
+              </Button>
+            </Tooltip>
+          ) : null}
         </Space>
       </Card>
 
@@ -134,14 +161,21 @@ export default function StockPage() {
           { title: 'حداکثر', dataIndex: 'max_qty', width: 80, render: (v: any) => faNum(num(v)) },
           { title: 'قفسه', dataIndex: 'location', width: 100 },
           {
-            title: '', key: 'ops', width: 50,
+            title: '', key: 'ops', width: canProforma ? 84 : 50,
             render: (_: any, r: any) => (
-              <Tooltip title="ویرایش">
-                <Button size="small" type="text" icon={<EditOutlined />} onClick={() => {
-                  setEditing(r);
-                  form.setFieldsValue({ initial_qty: r.initial_qty, min_qty: r.min_qty, max_qty: r.max_qty, location: r.location });
-                }} />
-              </Tooltip>
+              <Space size={0}>
+                {canProforma ? (
+                  <Tooltip title="افزودن به پیش فاکتور">
+                    <Button size="small" type="text" icon={<ShoppingCartOutlined />} onClick={() => addToProforma([r])} />
+                  </Tooltip>
+                ) : null}
+                <Tooltip title="ویرایش">
+                  <Button size="small" type="text" icon={<EditOutlined />} onClick={() => {
+                    setEditing(r);
+                    form.setFieldsValue({ initial_qty: r.initial_qty, min_qty: r.min_qty, max_qty: r.max_qty, location: r.location });
+                  }} />
+                </Tooltip>
+              </Space>
             ),
           },
         ]}

@@ -105,7 +105,7 @@ export default function ReportsPage() {
         title: c.label,
         dataIndex: c.key,
         key: c.key,
-        align: c.align === 'left' ? 'left' : 'right',
+        align: (c.align === 'left' ? 'left' : 'right') as 'left' | 'right',
         sorter: (a: any, b: any) => {
           const av = a[c.key], bv = b[c.key];
           const an = Number(av), bn = Number(bv);

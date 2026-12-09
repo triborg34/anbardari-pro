@@ -18,7 +18,7 @@ export async function GET() {
          LEFT JOIN product_groups g ON g.id = s.group_id ORDER BY s.name`
       ),
       products: all(
-        `SELECT p.id, p.name, p.code, p.barcode, p.serial, p.unit_id, p.price,
+        `SELECT p.id, p.name, p.code, p.barcode, p.serial, p.description, p.unit_id, p.price,
                 s.id AS subgroup_id, s.name AS subgroup_name, g.id AS group_id, g.name AS group_name,
                 u.name AS unit_name
          FROM products p

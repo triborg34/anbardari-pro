@@ -2,6 +2,7 @@ import { all, one, run, tx } from './db';
 import { getSetting, getSettings } from './settings';
 import { HttpError } from './auth';
 import { isoToJalali } from './format';
+import { searchClause } from './search';
 
 export type DocType =
   | 'receipt'
@@ -266,8 +267,15 @@ export function listDocuments(type: string, filters: Record<string, any>, limit 
     params.push(Number(filters.warehouse_id), Number(filters.warehouse_id), Number(filters.warehouse_id), Number(filters.warehouse_id));
   }
   if (filters.q) {
-    where.push('(d.number LIKE ? OR d.note LIKE ? OR p.name LIKE ?)');
-    params.push(`%${filters.q}%`, `%${filters.q}%`, `%${filters.q}%`);
+    // شماره سند، توضیح سند، نام/موبایل شخص و نام/شرح کالاهای داخل سند
+    const s = searchClause([
+      'd.number', 'd.note', 'p.name', 'p.mobile',
+      '(SELECT GROUP_CONCAT(pp.name || \' \' || COALESCE(pp.description, \'\'), \' \') FROM document_items ii LEFT JOIN products pp ON pp.id = ii.product_id WHERE ii.document_id = d.id)',
+    ], filters.q);
+    if (s.clause) {
+      where.push(s.clause.replace(/^\s*AND\s*/, ''));
+      params.push(...s.params);
+    }
   }
   params.push(limit);
   return all<any>(

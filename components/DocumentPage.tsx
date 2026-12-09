@@ -13,6 +13,7 @@ import JalaliDate from '@/components/JalaliDate';
 import Voucher from '@/components/Voucher';
 import { apiGet, apiSend } from '@/lib/client';
 import { useLookups } from '@/lib/lookupsClient';
+import { normalizeText, searchTerms } from '@/lib/search';
 import { DOC_TYPES } from '@/lib/docsClient';
 import { faNum, formatJalali, money, num } from '@/lib/format';
 import { printArea } from '@/lib/printClient';
@@ -180,10 +181,19 @@ export default function DocumentPage({ type }: Props) {
     msg.success(`${p.name} اضافه شد`);
   }
 
+  // متن جستجوی هر کالا: نام + کد + بارکد + سریال + شرح کالا
   const productOptions = lookups.products.map((p: any) => ({
     value: p.id,
     label: `${p.name}${p.code ? ' — ' + p.code : ''}${p.barcode ? ' [' + p.barcode + ']' : ''}`,
+    sText: normalizeText(`${p.name || ''} ${p.code || ''} ${p.barcode || ''} ${p.serial || ''} ${p.description || ''}`),
   }));
+
+  const filterProduct = (input: string, option: any) => {
+    const terms = searchTerms(input);
+    if (!terms.length) return true;
+    const hay = String(option?.sText || '');
+    return terms.every((t) => hay.includes(t));
+  };
 
   const totalQty = items.reduce((s, i) => s + Number(i.qty || 0), 0);
   const totalPrice = items.reduce((s, i) => s + Number(i.qty || 0) * Number(i.price || 0), 0);
@@ -453,7 +463,7 @@ export default function DocumentPage({ type }: Props) {
                 title: 'کالا', width: 380,
                 render: (_: any, r: Item) => (
                   <Select
-                    showSearch optionFilterProp="label"
+                    showSearch filterOption={filterProduct}
                     style={{ width: '100%' }}
                     options={productOptions}
                     value={r.product_id}

@@ -7,9 +7,11 @@ import {
 } from 'antd';
 import {
   AppstoreOutlined, DatabaseOutlined, FileExcelOutlined, HistoryOutlined, ReloadOutlined, SearchOutlined,
-  ShopOutlined, WarningOutlined, FundOutlined,
+  ShopOutlined, WarningOutlined, FundOutlined, ShoppingCartOutlined,
 } from '@ant-design/icons';
 import { apiGet } from '@/lib/client';
+import { addToCart } from '@/lib/proformaCart';
+import { useCan } from '@/lib/perm';
 import { useLookups } from '@/lib/lookupsClient';
 import { faNum, formatJalali, num } from '@/lib/format';
 import { DOC_TYPES } from '@/lib/docsClient';
@@ -28,6 +30,22 @@ export default function ManagerPage() {
     open: false, rows: [], loading: false,
   });
   const [msg, ctx] = message.useMessage();
+  const canProforma = useCan('proformas');
+
+  /** افزودن کالای این انبار به سبد پیش فاکتور */
+  function addRowToProforma(r: any) {
+    addToCart([
+      {
+        product_id: r.product_id,
+        code: r.product_code || '',
+        name: r.product_name,
+        unit_name: r.unit_name || '',
+        qty: 1,
+        price: 0,
+      },
+    ]);
+    msg.success(`«${r.product_name}» به سبد پیش فاکتور اضافه شد`);
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -185,7 +203,7 @@ export default function ManagerPage() {
           <Input
             allowClear
             prefix={<SearchOutlined />}
-            placeholder="جستجوی نام کالا، کد یا بارکد…"
+            placeholder="جستجوی نام کالا، شرح، کد یا بارکد…"
             style={{ width: 260 }}
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -250,11 +268,18 @@ export default function ManagerPage() {
               { title: 'حداقل', dataIndex: 'min_qty', width: 80, render: (v: any) => faNum(num(v)) },
               { title: 'قفسه', dataIndex: 'location', width: 90 },
               {
-                title: 'کاردکس', key: 'cardex', width: 90,
+                title: 'کاردکس', key: 'cardex', width: canProforma ? 128 : 90,
                 render: (_: any, r: any) => (
-                  <Tooltip title="گردش این کالا در این انبار">
-                    <Button size="small" type="text" icon={<HistoryOutlined />} onClick={() => openCardex(r)}>مشاهده</Button>
-                  </Tooltip>
+                  <Space size={0}>
+                    <Tooltip title="گردش این کالا در این انبار">
+                      <Button size="small" type="text" icon={<HistoryOutlined />} onClick={() => openCardex(r)}>مشاهده</Button>
+                    </Tooltip>
+                    {canProforma ? (
+                      <Tooltip title="افزودن به سبد پیش فاکتور">
+                        <Button size="small" type="text" icon={<ShoppingCartOutlined />} onClick={() => addRowToProforma(r)} />
+                      </Tooltip>
+                    ) : null}
+                  </Space>
                 ),
               },
             ]}

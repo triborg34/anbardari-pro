@@ -13,7 +13,9 @@ import {
   BarChartOutlined, ShopOutlined as ShopIcon, ToolOutlined, TagsOutlined, PartitionOutlined,
   ArrowLeftOutlined, MenuOutlined, ScanOutlined, DashboardOutlined, ImportOutlined, ApartmentOutlined,
   FireOutlined, CloudDownloadOutlined, InboxOutlined as Inbox, ExportOutlined, ShoppingCartOutlined,
+  FileDoneOutlined,
 } from '@ant-design/icons';
+import ProformaCartBadge from '@/components/ProformaCartBadge';
 import { formatJalaliLong } from '@/lib/format';
 import GlobalSearch from '@/components/GlobalSearch';
 
@@ -57,6 +59,12 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { key: '/documents/decomposition', label: 'تجزیه کالا', icon: <PartitionOutlined />, module: 'decomposition' },
       { key: '/documents/purchase_request', label: 'درخواست خرید', icon: <ShoppingCartOutlined />, module: 'purchase_request' },
       { key: '/quick-issue', label: 'خروج سریع (بارکد)', icon: <ScanOutlined />, module: 'quick_issue' },
+    ],
+  },
+  {
+    title: 'فروش',
+    items: [
+      { key: '/proformas', label: 'پیش فاکتورها', icon: <FileDoneOutlined />, module: 'proformas' },
     ],
   },
   {
@@ -146,7 +154,7 @@ export default function AppShell({
   const selected = useMemo(() => {
     if (pathname.startsWith('/documents/')) return pathname;
     const match = ['/persons', '/person-groups', '/warehouses', '/units', '/products', '/formulas', '/stock',
-      '/quick-issue', '/reports', '/manager', '/users', '/audit', '/backup', '/settings', '/tools', '/dashboard'].find(
+      '/quick-issue', '/proformas', '/reports', '/manager', '/users', '/audit', '/backup', '/settings', '/tools', '/dashboard'].find(
       (p) => pathname === p || pathname.startsWith(p + '/')
     );
     return match || pathname;
@@ -204,7 +212,10 @@ export default function AppShell({
             <Tag color="blue" style={{ marginInlineStart: 8 }}>تحت شبکه</Tag>
           </div>
           <div className="anb-header-right">
-            {(user.is_admin || user.permissions.includes('manager')) && <GlobalSearch />}
+            <ProformaCartBadge canUse={user.is_admin || user.permissions.includes('proformas')} />
+            {(user.is_admin || user.permissions.includes('manager') || user.permissions.includes('proformas')) && (
+              <GlobalSearch canAddToProforma={user.is_admin || user.permissions.includes('proformas')} />
+            )}
             <span className="anb-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</span>
             <Dropdown
               menu={{

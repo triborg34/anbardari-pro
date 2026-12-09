@@ -5,7 +5,7 @@ import { runReport } from '@/lib/reports';
 
 export const dynamic = 'force-dynamic';
 
-export function parseFilters(req: NextRequest) {
+function parseFilters(req: NextRequest) {
   const f: Record<string, any> = {};
   req.nextUrl.searchParams.forEach((v, k) => {
     if (v !== '') f[k] = v;

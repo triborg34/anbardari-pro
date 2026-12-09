@@ -108,7 +108,7 @@ export default function ToolsPage() {
                 <Row gutter={12}>
                   <Col xs={24} md={6}>
                     <div className="anb-muted" style={{ marginBottom: 4 }}>عدد</div>
-                    <InputNumber style={{ width: '100%' }} value={numVal} onChange={setNumVal} />
+                    <InputNumber style={{ width: '100%' }} value={numVal} onChange={(v) => setNumVal(Number(v) || 0)} />
                   </Col>
                   <Col xs={24} md={6}>
                     <div className="anb-muted" style={{ marginBottom: 4 }}>زبان</div>
@@ -243,7 +243,7 @@ export default function ToolsPage() {
                 <Space wrap>
                   <Select style={{ width: 140 }} value={category} onChange={(c) => { setCategory(c); const k = Object.keys(UNITS[c]); setFromUnit(k[0]); setToUnit(k[1] || k[0]); }}
                     options={Object.keys(UNITS).map((c) => ({ value: c, label: c }))} />
-                  <InputNumber value={unitVal} onChange={setUnitVal} style={{ width: 160 }} />
+                  <InputNumber value={unitVal} onChange={(v) => setUnitVal(Number(v) || 0)} style={{ width: 160 }} />
                   <Select style={{ width: 150 }} value={fromUnit} onChange={setFromUnit} options={Object.keys(UNITS[category]).map((u) => ({ value: u, label: u }))} />
                   <SwapOutlined />
                   <Select style={{ width: 150 }} value={toUnit} onChange={setToUnit} options={Object.keys(UNITS[category]).map((u) => ({ value: u, label: u }))} />

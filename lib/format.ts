@@ -1,5 +1,5 @@
 import * as jalaaliNs from 'jalaali-js';
-const jalaali: any = (jalaaliNs as any).default ?? jalaaliNs;
+const jalaali: any = jalaaliNs;
 
 export const J_MONTHS = [
   'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',

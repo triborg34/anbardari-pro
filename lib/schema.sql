@@ -104,3 +104,42 @@ CREATE INDEX IF NOT EXISTS idx_mov_prod ON movements(product_id, date);
 CREATE INDEX IF NOT EXISTS idx_mov_wh ON movements(warehouse_id, date);
 CREATE INDEX IF NOT EXISTS idx_doc_type ON documents(type, date);
 CREATE INDEX IF NOT EXISTS idx_dit_doc ON document_items(document_id);
+
+-- ───────────────────────── پیش فاکتور (پیش‌فاکتور فروش) ─────────────────────────
+CREATE TABLE IF NOT EXISTS proformas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  number TEXT, date TEXT NOT NULL, valid_until TEXT,
+  person_id INTEGER,
+  buyer_name TEXT, buyer_economic_code TEXT, buyer_national_id TEXT,
+  buyer_phone TEXT, buyer_address TEXT,
+  seller_name TEXT, seller_economic_code TEXT, seller_national_id TEXT,
+  seller_phone TEXT, seller_address TEXT,
+  discount REAL NOT NULL DEFAULT 0,      -- تخفیف کل (مبلغ)
+  tax_rate REAL NOT NULL DEFAULT 0,      -- درصد مالیات و عوارض پیش‌فرض
+  payment_terms TEXT DEFAULT 'نقدی',
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'draft',  -- draft | sent | accepted | rejected | invoiced
+  signature_user_id INTEGER,             -- کاربری که مهر و امضایش چاپ می‌شود
+  show_signature INTEGER NOT NULL DEFAULT 1,
+  user_id INTEGER, created_at TEXT NOT NULL, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS proforma_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  proforma_id INTEGER NOT NULL,
+  product_id INTEGER,
+  code TEXT, name TEXT NOT NULL, description TEXT, unit_name TEXT,
+  qty REAL NOT NULL DEFAULT 1, price REAL NOT NULL DEFAULT 0,
+  discount REAL NOT NULL DEFAULT 0, tax_rate REAL NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_pf_date ON proformas(date);
+CREATE INDEX IF NOT EXISTS idx_pfi_pf ON proforma_items(proforma_id);
+
+-- مهر و امضای هر کاربر (تصویر base64) برای چاپ روی پیش فاکتور
+CREATE TABLE IF NOT EXISTS user_signatures (
+  user_id INTEGER PRIMARY KEY,
+  signature TEXT,   -- تصویر امضا
+  stamp TEXT,       -- تصویر مهر
+  title TEXT,       -- سمت / عنوان
+  updated_at TEXT
+);

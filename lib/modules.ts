@@ -16,6 +16,7 @@ export const MODULES: { key: string; label: string; group: string }[] = [
   { key: 'decomposition', label: 'تجزیه کالا', group: 'انبارگردانی' },
   { key: 'purchase_request', label: 'درخواست خرید', group: 'انبارگردانی' },
   { key: 'quick_issue', label: 'خروج سریع (بارکد)', group: 'انبارگردانی' },
+  { key: 'proformas', label: 'پیش فاکتورها', group: 'فروش' },
   { key: 'reports', label: 'گزارشات', group: 'گزارشات' },
   { key: 'manager', label: 'نمای مدیریت انبارها', group: 'گزارشات' },
   { key: 'users', label: 'کاربران', group: 'مدیریت' },

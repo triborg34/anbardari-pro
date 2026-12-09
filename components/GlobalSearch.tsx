@@ -2,11 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Input, Spin, Tag, Empty } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
+import { Button, Input, Spin, Tag, Empty, Tooltip, message } from 'antd';
+import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { addToCart } from '@/lib/proformaCart';
 import { apiGet } from '@/lib/client';
 import { DOC_TYPES } from '@/lib/docsClient';
 import { faNum, num } from '@/lib/format';
+import { normalizeText, searchTerms } from '@/lib/search';
 
 type Result = {
   products: any[];
@@ -17,8 +19,9 @@ type Result = {
 
 const EMPTY: Result = { products: [], persons: [], documents: [], warehouses: [] };
 
-export default function GlobalSearch() {
+export default function GlobalSearch({ canAddToProforma = false }: { canAddToProforma?: boolean }) {
   const router = useRouter();
+  const [msg, ctx] = message.useMessage();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -62,11 +65,12 @@ export default function GlobalSearch() {
 
   return (
     <div ref={boxRef} style={{ position: 'relative', width: 280 }}>
+      {ctx}
       <Input
         allowClear
         size="small"
         prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-        placeholder="جستجوی سریع: کالا، شخص، شماره سند…"
+        placeholder="جستجوی سریع: نام/شرح کالا، شخص، شماره سند…"
         value={q}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
@@ -88,9 +92,35 @@ export default function GlobalSearch() {
                 <Item
                   key={`p-${p.id}`}
                   title={p.name}
-                  sub={`${p.code ? 'کد: ' + p.code : ''}${p.barcode ? ' — بارکد: ' + p.barcode : ''}${p.group_name ? ' — ' + p.group_name : ''}`}
+                  sub={productSub(p, q)}
                   tag={`موجودی: ${faNum(num(p.stock))} ${p.unit_name || ''}`}
                   onClick={() => go(`/manager?q=${encodeURIComponent(p.name)}`)}
+                  extra={
+                    canAddToProforma ? (
+                      <Tooltip title="افزودن به سبد پیش فاکتور">
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<PlusOutlined />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addToCart([
+                              {
+                                product_id: p.id,
+                                code: p.code || '',
+                                name: p.name,
+                                description: p.description || '',
+                                unit_name: p.unit_name || '',
+                                qty: 1,
+                                price: Number(p.has_price) ? Number(p.price) || 0 : 0,
+                              },
+                            ]);
+                            msg.success(`«${p.name}» به سبد پیش فاکتور اضافه شد`);
+                          }}
+                        />
+                      </Tooltip>
+                    ) : undefined
+                  }
                 />
               ))}
             </Section>
@@ -143,6 +173,19 @@ export default function GlobalSearch() {
   );
 }
 
+/** زیرنویس نتیجهٔ کالا: اگر جستجو در «شرح کالا» بوده، همان‌جا نشان داده می‌شود */
+function productSub(p: any, q: string) {
+  const desc = String(p.description || '').trim();
+  const terms = searchTerms(q);
+  const hay = normalizeText(desc);
+  const descHit = desc && terms.some((t) => hay.includes(t));
+  if (descHit) {
+    const short = desc.length > 60 ? desc.slice(0, 60) + '…' : desc;
+    return `شرح: ${short}`;
+  }
+  return `${p.code ? 'کد: ' + p.code : ''}${p.barcode ? ' — بارکد: ' + p.barcode : ''}${p.group_name ? ' — ' + p.group_name : ''}`;
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 6 }}>
@@ -152,7 +195,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Item({ title, sub, tag, onClick }: { title: string; sub?: string; tag?: string; onClick: () => void }) {
+function Item({ title, sub, tag, onClick, extra }: { title: string; sub?: string; tag?: string; onClick: () => void; extra?: React.ReactNode }) {
   return (
     <div
       className="clickable"
@@ -165,6 +208,7 @@ function Item({ title, sub, tag, onClick }: { title: string; sub?: string; tag?:
         <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
         {sub && <div style={{ fontSize: 11, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
       </div>
+      {extra}
       {tag && <Tag style={{ marginInlineEnd: 0, fontSize: 10 }}>{tag}</Tag>}
     </div>
   );

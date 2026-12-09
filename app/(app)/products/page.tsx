@@ -7,7 +7,7 @@ import {
 } from 'antd';
 import {
   BarcodeOutlined, DeleteOutlined, EditOutlined, HolderOutlined, InfoCircleOutlined, NumberOutlined,
-  PlusOutlined, PrinterOutlined,
+  PlusOutlined, PrinterOutlined, ShoppingCartOutlined,
 } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
 import { invalidateLookups, useLookups } from '@/lib/lookupsClient';
@@ -15,6 +15,8 @@ import { faNum, money } from '@/lib/format';
 import ExcelImportButton from '@/components/ExcelImportButton';
 import BarcodeView from '@/components/BarcodeView';
 import { printArea } from '@/lib/printClient';
+import { addToCart } from '@/lib/proformaCart';
+import { useCan } from '@/lib/perm';
 
 type PanelProps = {
   title: string;
@@ -35,11 +37,13 @@ type PanelProps = {
   /** رنگ‌بندی متناوب ردیف‌ها */
   zebra?: boolean;
   paginate?: boolean;
+  /** افزودن ردیف به سبد پیش فاکتور (اگر کاربر دسترسی داشته باشد) */
+  onProforma?: (r: any) => void;
 };
 
 function Panel({
   title, rows, columns, selectedId, onSelect, onAdd, onEdit, onDelete, loading, disabled, hint, extra,
-  sortable, onReorder, zebra, paginate = true,
+  sortable, onReorder, zebra, paginate = true, onProforma,
 }: PanelProps) {
   const dragFrom = useRef<number | null>(null);
   const rowsRef = useRef<any[]>(rows);
@@ -82,9 +86,19 @@ function Panel({
     {
       title: '',
       key: 'ops',
-      width: 76,
+      width: onProforma ? 104 : 76,
       render: (_: any, r: any) => (
         <Space size={0}>
+          {onProforma ? (
+            <Tooltip title="افزودن به پیش فاکتور">
+              <Button
+                size="small"
+                type="text"
+                icon={<ShoppingCartOutlined />}
+                onClick={(e) => { e.stopPropagation(); onProforma(r); }}
+              />
+            </Tooltip>
+          ) : null}
           <Tooltip title="ویرایش">
             <Button size="small" type="text" icon={<EditOutlined />} onClick={(e) => { e.stopPropagation(); onEdit?.(r); }} />
           </Tooltip>
@@ -281,6 +295,25 @@ export default function ProductsPage() {
     } catch (e: any) { msg.error(e.message); } finally { setLoading(false); }
   }
 
+  const canProforma = useCan('proformas');
+
+  /** افزودن کالا/کالاها به سبد پیش فاکتور (قیمت فقط اگر کالا قیمت داشته باشد) */
+  function addToProforma(list: any[]) {
+    if (!list.length) return;
+    addToCart(
+      list.map((p) => ({
+        product_id: p.id,
+        code: p.code || '',
+        name: p.name,
+        description: p.description || '',
+        unit_name: p.unit_name || '',
+        qty: 1,
+        price: Number(p.has_price) === 1 ? Number(p.price) || 0 : 0,
+      }))
+    );
+    msg.success(`${faNum(list.length)} کالا به سبد پیش فاکتور اضافه شد`);
+  }
+
   const labelRows = useMemo(
     () => products.filter((p) => labelModal.ids.includes(p.id)),
     [products, labelModal.ids]
@@ -384,11 +417,20 @@ export default function ProductsPage() {
             setProdModal({ open: true, row: r });
           }}
           onDelete={(r) => del('products', r, async () => { await loadProducts(selSg.id); await loadSubgroups(selGroup.id); })}
+          onProforma={canProforma ? (r) => addToProforma([r]) : undefined}
           extra={
-            <Tooltip title="چاپ کالاهای این زیرگروه">
-              <Button size="small" icon={<PrinterOutlined />} disabled={!products.length}
-                onClick={() => setLabelModal({ open: true, ids: products.map((p) => p.id), mode: 'spec' })} />
-            </Tooltip>
+            <Space size={4}>
+              {canProforma ? (
+                <Tooltip title="افزودن کالاهای این زیرگروه به پیش فاکتور">
+                  <Button size="small" icon={<ShoppingCartOutlined />} disabled={!products.length}
+                    onClick={() => addToProforma(products)} />
+                </Tooltip>
+              ) : null}
+              <Tooltip title="چاپ کالاهای این زیرگروه">
+                <Button size="small" icon={<PrinterOutlined />} disabled={!products.length}
+                  onClick={() => setLabelModal({ open: true, ids: products.map((p) => p.id), mode: 'spec' })} />
+              </Tooltip>
+            </Space>
           }
           columns={[
             {

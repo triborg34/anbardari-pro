@@ -1,3 +1,5 @@
+import { searchClause } from './search';
+
 export type EntityDef = {
   table: string;
   module: string;
@@ -8,9 +10,7 @@ export type EntityDef = {
 };
 
 function searchable(q: string | undefined, cols: string[]) {
-  if (!q) return { clause: '', params: [] as any[] };
-  const parts = cols.map((c) => `${c} LIKE ?`);
-  return { clause: ' AND (' + parts.join(' OR ') + ')', params: cols.map(() => `%${q}%`) };
+  return searchClause(cols, q);
 }
 
 export const ENTITIES: Record<string, EntityDef> = {
@@ -131,7 +131,8 @@ export const ENTITIES: Record<string, EntityDef> = {
       const params: any[] = [];
       if (f.subgroup_id) { where.push('p.subgroup_id = ?'); params.push(Number(f.subgroup_id)); }
       if (f.group_id) { where.push('pg.id = ?'); params.push(Number(f.group_id)); }
-      const s = searchable(f.q, ['p.name', 'p.code', 'p.barcode', 'p.serial']);
+      // جستجو در نام، کد، بارکد، سریال و «شرح کالا»
+      const s = searchable(f.q, ['p.name', 'p.code', 'p.barcode', 'p.serial', 'p.description']);
       return {
         sql: `SELECT p.*, s.name AS subgroup_name, g.id AS group_id, g.name AS group_name,
                      u.name AS unit_name,

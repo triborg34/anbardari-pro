@@ -7,6 +7,7 @@ import {
 import { SaveOutlined, UploadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
 import { DOC_TYPES } from '@/lib/docsClient';
+import SignatureSettings from '@/components/SignatureSettings';
 
 const { Text, Paragraph } = Typography;
 
@@ -42,6 +43,7 @@ export default function SettingsPage() {
       print_show_code: d.settings?.print_show_code === '1',
       print_show_signatures: d.settings?.print_show_signatures === '1',
       print_show_background: d.settings?.print_show_background === '1',
+      proforma_show_signatures: d.settings?.proforma_show_signatures !== '0',
       theme_dark: d.settings?.theme_dark === '1',
       sms_enabled: d.settings?.sms_enabled === '1',
     });
@@ -249,6 +251,53 @@ export default function SettingsPage() {
                   </Row>
                 </Card>
               ),
+            },
+            {
+              key: 'proforma',
+              label: 'پیش فاکتور',
+              children: (
+                <Card size="small" className="anb-card">
+                  <Row gutter={12}>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="proforma_title" label="عنوان سند"><Input placeholder="پیش فاکتور فروش" /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="num_pattern_proforma" label="الگوی شماره پیش فاکتور"><Input placeholder="PF[N4]" /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="proforma_currency" label="واحد پول"><Input placeholder="ریال" /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="proforma_tax_rate" label="نرخ مالیات و عوارض (٪)"><InputNumber min={0} max={100} style={{ width: '100%' }} /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="proforma_valid_days" label="اعتبار پیش‌فرض (روز)"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="proforma_payment_terms" label="شرایط پرداخت پیش‌فرض"><Input placeholder="نقدی / غیرنقدی" /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
+                      <Form.Item name="proforma_show_signatures" label="نمایش مهر و امضا" valuePropName="checked">
+                        <Switch />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24}>
+                      <Form.Item name="proforma_footer" label="پانویس پیش فاکتور"><Input.TextArea rows={2} /></Form.Item>
+                    </Col>
+                  </Row>
+                  <Alert
+                    type="info"
+                    showIcon
+                    message="خروجی پیش فاکتور"
+                    description="برای هر پیش فاکتور: پیش‌نمایش و چاپ (Save as PDF)، دانلود PDF مستقیم (در صورت نصب Chrome/Edge روی سرور) و خروجی اکسل. قالب چاپ به صورت A4 افقی است."
+                  />
+                </Card>
+              ),
+            },
+            {
+              key: 'signature',
+              label: 'مهر و امضا',
+              children: <SignatureSettings />,
             },
             {
               key: 'numbering',
