@@ -38,6 +38,7 @@ export default function SettingsPage() {
       print_show_group: d.settings?.print_show_group === '1',
       print_show_subgroup: d.settings?.print_show_subgroup === '1',
       print_show_serial: d.settings?.print_show_serial === '1',
+      print_show_description: d.settings?.print_show_description !== '0',
       print_show_code: d.settings?.print_show_code === '1',
       print_show_signatures: d.settings?.print_show_signatures === '1',
       print_show_background: d.settings?.print_show_background === '1',
@@ -224,7 +225,8 @@ export default function SettingsPage() {
                     {[
                       ['print_show_group', 'نمایش نام گروه'],
                       ['print_show_subgroup', 'نمایش نام زیرگروه'],
-                      ['print_show_serial', 'نمایش سریال کالا'],
+                      ['print_show_serial', 'نمایش شرح فنی کالا'],
+                      ['print_show_description', 'نمایش شرح کالا'],
                       ['print_show_code', 'نمایش کد کالا'],
                       ['print_show_signatures', 'نمایش امضاها'],
                       ['print_show_background', 'چاپ رنگ پس‌زمینه جداول'],

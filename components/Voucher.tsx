@@ -17,6 +17,9 @@ export default function Voucher({ doc, settings, paper }: VoucherProps) {
   const showSub = settings.print_show_subgroup === '1';
   const showSerial = settings.print_show_serial === '1';
   const showCode = settings.print_show_code === '1';
+  // ستون «شرح کالا» فقط وقتی نمایش داده می‌شود که کالاها شرح داشته باشند (یا در تنظیمات خاموش نشده باشد)
+  const showDesc = settings.print_show_description !== '0'
+    && (doc.items || []).some((i: any) => String(i.description || '').trim() !== '');
   const signatures = settings.print_show_signatures === '1';
   const logoSize = Number(thermal ? 34 : settings.print_logo_size || 64);
   const bg = settings.print_show_background === '1' ? settings.bg_color || '#ffffff' : '#ffffff';
@@ -101,8 +104,9 @@ export default function Voucher({ doc, settings, paper }: VoucherProps) {
             {showCode && <th style={cell}>کد</th>}
             {showGroup && !thermal && <th style={cell}>گروه</th>}
             {showSub && !thermal && <th style={cell}>زیرگروه</th>}
-            <th style={cell}>شرح کالا</th>
-            {showSerial && !thermal && <th style={cell}>سریال</th>}
+            <th style={cell}>کالا</th>
+            {showSerial && !thermal && <th style={cell}>شرح فنی</th>}
+            {showDesc && !thermal && <th style={cell}>شرح کالا</th>}
             <th style={cell}>واحد</th>
             <th style={cell}>مقدار</th>
             {!thermal && <th style={cell}>قیمت</th>}
@@ -118,6 +122,11 @@ export default function Voucher({ doc, settings, paper }: VoucherProps) {
               {showSub && !thermal && <td style={cell}>{it.subgroup_name || ''}</td>}
               <td style={{ ...cell, textAlign: 'right' }}>{it.product_name}</td>
               {showSerial && !thermal && <td style={cell}>{it.serial || ''}</td>}
+              {showDesc && !thermal && (
+                <td style={{ ...cell, textAlign: 'right', fontSize: Math.max(fs - 1, 7), whiteSpace: 'pre-wrap' }}>
+                  {it.description || ''}
+                </td>
+              )}
               <td style={cell}>{it.unit_name || ''}</td>
               <td style={cell}>{faNum(num(it.qty))}</td>
               {!thermal && <td style={cell}>{money(it.price, true)}</td>}
@@ -132,7 +141,7 @@ export default function Voucher({ doc, settings, paper }: VoucherProps) {
               </>
             ) : (
               <>
-                <td style={cell} colSpan={2 + (showCode ? 1 : 0) + (showGroup ? 1 : 0) + (showSub ? 1 : 0) + (showSerial ? 1 : 0) + 1}>
+                <td style={cell} colSpan={2 + (showCode ? 1 : 0) + (showGroup ? 1 : 0) + (showSub ? 1 : 0) + (showSerial ? 1 : 0) + (showDesc ? 1 : 0) + 1}>
                   جمع کل
                 </td>
                 <td style={cell}>{faNum(num(totalQty))}</td>

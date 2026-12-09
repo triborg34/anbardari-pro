@@ -7,7 +7,7 @@ import {
 } from 'antd';
 import {
   DeleteOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SearchOutlined, SwapOutlined,
-  ControlOutlined, SwapRightOutlined, ScanOutlined, ExportOutlined, CheckCircleOutlined,
+  ControlOutlined, SwapRightOutlined, ScanOutlined, ExportOutlined, CheckCircleOutlined, HolderOutlined,
 } from '@ant-design/icons';
 import JalaliDate from '@/components/JalaliDate';
 import Voucher from '@/components/Voucher';
@@ -40,6 +40,30 @@ export default function DocumentPage({ type }: Props) {
   const [printDoc, setPrintDoc] = useState<any>(null);
   const [paper, setPaper] = useState<'A4' | 'A5' | 'thermal'>('A4');
   const scanRef = useRef<any>(null);
+
+  // --- انتخاب و جابه‌جایی ردیف‌های اقلام سند با ماوس ---
+  const [selItemKey, setSelItemKey] = useState<number | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<number | null>(null);
+  const dragFrom = useRef<number | null>(null);
+  const itemsRef = useRef<Item[]>(items);
+  itemsRef.current = items;
+
+  const keyOfRow = (el: Element | null): number | null => {
+    const raw = (el as HTMLElement | null)?.closest('tr')?.getAttribute('data-row-key');
+    return raw ? Number(raw) : null;
+  };
+  const indexOfItem = (key: number | null) =>
+    key === null ? -1 : itemsRef.current.findIndex((i) => i.key === key);
+
+  function moveItem(from: number, to: number) {
+    setItems((prev) => {
+      const arr = [...prev];
+      const [moved] = arr.splice(from, 1);
+      if (!moved) return prev;
+      arr.splice(to, 0, moved);
+      return arr;
+    });
+  }
 
   const warehouses = useMemo(() => lookups.warehouses.filter((w: any) => w.active !== 0), [lookups.warehouses]);
   const persons = useMemo(() => lookups.persons.filter((p: any) => !p.suspended), [lookups.persons]);
@@ -371,13 +395,59 @@ export default function DocumentPage({ type }: Props) {
             <span className="anb-muted">مجموع مقدار: {faNum(num(totalQty))} — مبلغ: {money(totalPrice, true)}</span>
           </Space>
 
+          <div
+            onDragOver={(e) => {
+              if (dragFrom.current === null) return;
+              e.preventDefault();
+              const k = keyOfRow(e.target as Element);
+              if (k !== null && k !== dragOverKey) setDragOverKey(k);
+            }}
+            onDragLeave={(e) => {
+              if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDragOverKey(null);
+            }}
+            onDrop={(e) => {
+              if (dragFrom.current === null) return;
+              e.preventDefault();
+              const from = dragFrom.current;
+              const to = indexOfItem(keyOfRow(e.target as Element));
+              dragFrom.current = null;
+              setDragOverKey(null);
+              if (from >= 0 && to >= 0 && from !== to) moveItem(from, to);
+            }}
+          >
           <Table
             size="small"
             rowKey="key"
             dataSource={items}
             pagination={false}
             scroll={{ y: 240 }}
+            className="anb-rows-table anb-zebra-table anb-sortable-table"
+            rowClassName={(r: Item) => [
+              'clickable',
+              selItemKey === r.key ? 'anb-row-selected' : '',
+              dragFrom.current !== null && dragOverKey === r.key ? 'anb-drag-over' : '',
+            ].filter(Boolean).join(' ')}
+            onRow={(r: Item) => ({ onClick: () => setSelItemKey(r.key) })}
             columns={[
+              {
+                title: '', key: 'drag', width: 34, align: 'center' as const,
+                render: (_: any, r: Item) => (
+                  <span
+                    className="anb-drag-handle"
+                    draggable
+                    title="برای جابه‌جایی ردیف، این دستگیره را بکشید"
+                    onClick={(e) => e.stopPropagation()}
+                    onDragStart={(e: any) => {
+                      dragFrom.current = indexOfItem(r.key);
+                      e.dataTransfer.effectAllowed = 'move';
+                      try { e.dataTransfer.setData('text/plain', String(r.key)); } catch { /* ignore */ }
+                    }}
+                    onDragEnd={() => { dragFrom.current = null; setDragOverKey(null); }}
+                  >
+                    <HolderOutlined />
+                  </span>
+                ),
+              },
               { title: '#', width: 40, render: (_: any, __: any, i: number) => faNum(i + 1) },
               {
                 title: 'کالا', width: 380,
@@ -421,6 +491,7 @@ export default function DocumentPage({ type }: Props) {
               },
             ]}
           />
+          </div>
 
           {formula && (
             <Alert

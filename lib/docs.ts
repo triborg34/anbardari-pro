@@ -242,7 +242,8 @@ export function getDocument(id: number) {
   if (!doc) throw new HttpError(404, 'سند یافت نشد');
   const items = all<any>(
     `SELECT di.*, p.name AS product_name, p.code AS product_code, p.serial AS serial,
-            p.barcode AS barcode, u.name AS unit_name, pg.name AS group_name, psg.name AS subgroup_name
+            p.description AS description, p.barcode AS barcode,
+            u.name AS unit_name, pg.name AS group_name, psg.name AS subgroup_name
      FROM document_items di
      LEFT JOIN products p ON p.id = di.product_id
      LEFT JOIN units u ON u.id = p.unit_id

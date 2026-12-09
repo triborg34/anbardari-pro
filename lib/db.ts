@@ -41,6 +41,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   print_show_subgroup: '1',
   print_show_serial: '0',
   print_show_code: '1',
+  print_show_description: '1',
   print_show_signatures: '1',
   print_show_background: '1',
   print_footer: 'با تشکر از همکاری شما — این سند به صورت سیستمی صادر شده است.',
