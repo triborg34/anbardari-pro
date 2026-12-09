@@ -66,9 +66,14 @@ export async function POST(req: NextRequest) {
         }
         const unitName = norm(r['واحد'] || r['unit']) || 'عدد';
         const uid = findOrCreate('units', unitName);
+        const price = Number(r['قیمت'] || r['price'] || 0);
+        const seq = Number(
+          one<any>('SELECT COALESCE(MAX(sort_order), 0) AS m FROM products WHERE subgroup_id IS ?', sid)?.m || 0
+        ) + 1;
         const info = run(
-          `INSERT INTO products (subgroup_id, name, code, serial, barcode, unit_id, min_qty, max_qty, price, active, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,1,?)`,
+          `INSERT INTO products (subgroup_id, name, code, serial, barcode, unit_id, min_qty, max_qty, price,
+                                 has_price, description, sort_order, active, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)`,
           sid,
           name,
           norm(r['کد کالا'] || r['کد'] || r['code']),
@@ -77,7 +82,10 @@ export async function POST(req: NextRequest) {
           uid,
           Number(r['حداقل'] || 0),
           Number(r['حداکثر'] || 0),
-          Number(r['قیمت'] || r['price'] || 0),
+          price,
+          price > 0 ? 1 : 0,
+          norm(r['شرح کالا'] || r['توضیحات'] || r['description']),
+          seq,
           new Date().toISOString()
         );
         const pid = Number(info.lastInsertRowid);

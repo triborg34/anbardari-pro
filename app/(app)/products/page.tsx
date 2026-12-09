@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Space, Table, Tag, Tooltip, message, Select, Alert, Divider,
+  Alert, Button, Card, Divider, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag,
+  Tooltip, message,
 } from 'antd';
 import {
-  PlusOutlined, EditOutlined, DeleteOutlined, BarcodeOutlined, NumberOutlined, PrinterOutlined, AppstoreOutlined,
+  BarcodeOutlined, DeleteOutlined, EditOutlined, HolderOutlined, InfoCircleOutlined, NumberOutlined,
+  PlusOutlined, PrinterOutlined,
 } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
 import { invalidateLookups, useLookups } from '@/lib/lookupsClient';
-import { faNum } from '@/lib/format';
+import { faNum, money } from '@/lib/format';
 import ExcelImportButton from '@/components/ExcelImportButton';
 import BarcodeView from '@/components/BarcodeView';
 import { printArea } from '@/lib/printClient';
@@ -27,10 +29,55 @@ type PanelProps = {
   disabled?: boolean;
   hint?: string;
   extra?: React.ReactNode;
+  /** فعال‌سازی انتخاب ردیف + جابه‌جایی با ماوس (Drag & Drop) */
+  sortable?: boolean;
+  onReorder?: (from: number, to: number) => void;
+  /** رنگ‌بندی متناوب ردیف‌ها */
+  zebra?: boolean;
+  paginate?: boolean;
 };
 
-function Panel({ title, rows, columns, selectedId, onSelect, onAdd, onEdit, onDelete, loading, disabled, hint, extra }: PanelProps) {
+function Panel({
+  title, rows, columns, selectedId, onSelect, onAdd, onEdit, onDelete, loading, disabled, hint, extra,
+  sortable, onReorder, zebra, paginate = true,
+}: PanelProps) {
+  const dragFrom = useRef<number | null>(null);
+  const rowsRef = useRef<any[]>(rows);
+  rowsRef.current = rows;
+  const [overKey, setOverKey] = useState<string | null>(null);
+
+  // ردیف هدف/مبدأ را از همان ردیف جدول (data-row-key) پیدا می‌کنیم تا Drag دقیق باشد
+  const keyOf = (el: Element | null) => (el as HTMLElement | null)?.closest('tr')?.getAttribute('data-row-key') ?? null;
+  const indexOfKey = (key: string | null) =>
+    key === null ? -1 : rowsRef.current.findIndex((r) => String(r.id) === key);
+
+  const handleCol = sortable
+    ? {
+        title: '',
+        key: 'drag',
+        width: 36,
+        align: 'center' as const,
+        render: () => (
+          <span
+            className="anb-drag-handle"
+            draggable
+            title="برای جابه‌جایی، این دستگیره را بکشید"
+            onClick={(e) => e.stopPropagation()}
+            onDragStart={(e: any) => {
+              dragFrom.current = indexOfKey(keyOf(e.target as Element));
+              e.dataTransfer.effectAllowed = 'move';
+              try { e.dataTransfer.setData('text/plain', String(dragFrom.current)); } catch { /* ignore */ }
+            }}
+            onDragEnd={() => { dragFrom.current = null; setOverKey(null); }}
+          >
+            <HolderOutlined />
+          </span>
+        ),
+      }
+    : null;
+
   const cols = [
+    ...(handleCol ? [handleCol] : []),
     ...columns,
     {
       title: '',
@@ -48,6 +95,7 @@ function Panel({ title, rows, columns, selectedId, onSelect, onAdd, onEdit, onDe
       ),
     },
   ];
+
   return (
     <Card
       size="small"
@@ -63,18 +111,47 @@ function Panel({ title, rows, columns, selectedId, onSelect, onAdd, onEdit, onDe
       styles={{ body: { padding: 0 } }}
     >
       {disabled && hint && <Alert type="info" showIcon message={hint} style={{ margin: 8, fontSize: 12 }} />}
-      <Table
-        size="small"
-        loading={loading}
-        rowKey="id"
-        dataSource={rows}
-        columns={cols}
-        pagination={{ pageSize: 12, size: 'small' }}
-        onRow={(r) => ({ onClick: () => onSelect(r) })}
-        rowClassName={(r) => (selectedId === r.id ? 'anb-row-selected clickable' : 'clickable')}
-        locale={{ emptyText: 'موردی ثبت نشده' }}
-        scroll={{ y: 380 }}
-      />
+      <div
+        onDragOver={(e) => {
+          if (!sortable || dragFrom.current === null) return;
+          e.preventDefault(); // اجازه‌ی رهاکردن (drop)
+          const key = keyOf(e.target as Element);
+          if (key && key !== overKey) setOverKey(key);
+        }}
+        onDragLeave={(e) => {
+          if (!sortable) return;
+          if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setOverKey(null);
+        }}
+        onDrop={(e) => {
+          if (!sortable || dragFrom.current === null) return;
+          e.preventDefault();
+          const from = dragFrom.current;
+          const to = indexOfKey(keyOf(e.target as Element));
+          dragFrom.current = null;
+          setOverKey(null);
+          if (from >= 0 && to >= 0 && from !== to) onReorder?.(from, to);
+        }}
+      >
+        <Table
+          size="small"
+          loading={loading}
+          rowKey="id"
+          dataSource={rows}
+          columns={cols}
+          className={['anb-rows-table', zebra ? 'anb-zebra-table' : '', sortable ? 'anb-sortable-table' : ''].join(' ').trim()}
+          pagination={paginate ? { pageSize: 12, size: 'small' } : false}
+          onRow={(r) => ({ onClick: () => onSelect(r) })}
+          rowClassName={(r: any) =>
+            [
+              'clickable',
+              selectedId != null && selectedId === r.id ? 'anb-row-selected' : '',
+              sortable && overKey !== null && String(r.id) === overKey ? 'anb-drag-over' : '',
+            ].filter(Boolean).join(' ')
+          }
+          locale={{ emptyText: 'موردی ثبت نشده' }}
+          scroll={{ y: 420 }}
+        />
+      </div>
     </Card>
   );
 }
@@ -85,6 +162,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [selGroup, setSelGroup] = useState<any>(null);
   const [selSg, setSelSg] = useState<any>(null);
+  const [selProd, setSelProd] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [msg, ctx] = message.useMessage();
   const lookups = useLookups();
@@ -98,6 +176,7 @@ export default function ProductsPage() {
   const [fGroup] = Form.useForm();
   const [fSg] = Form.useForm();
   const [fProd] = Form.useForm();
+  const hasPrice = Form.useWatch('has_price', fProd);
 
   const loadGroups = useCallback(async () => {
     const d = await apiGet<{ rows: any[] }>('/api/data/product_groups');
@@ -118,7 +197,7 @@ export default function ProductsPage() {
 
   useEffect(() => { loadGroups(); }, [loadGroups]);
   useEffect(() => { loadSubgroups(selGroup?.id); setSelSg(null); setProducts([]); }, [selGroup?.id, loadSubgroups]);
-  useEffect(() => { loadProducts(selSg?.id); }, [selSg?.id, loadProducts]);
+  useEffect(() => { loadProducts(selSg?.id); setSelProd(null); }, [selSg?.id, loadProducts]);
 
   async function saveGroup() {
     const v = await fGroup.validateFields();
@@ -146,8 +225,19 @@ export default function ProductsPage() {
 
   async function saveProduct() {
     const v = await fProd.validateFields();
+    const withPrice = !!v.has_price;
     try {
-      const payload = { ...v, subgroup_id: selSg.id };
+      const payload: any = {
+        subgroup_id: selSg.id,
+        name: v.name,
+        code: v.code ?? '',
+        unit_id: v.unit_id ?? null,
+        serial: v.serial ?? '',
+        barcode: v.barcode ?? '',
+        description: v.description ?? '',
+        has_price: withPrice ? 1 : 0,
+        price: withPrice ? Number(v.price || 0) : 0,
+      };
       if (prodModal.row) await apiSend('/api/data/products', 'PUT', { ...payload, id: prodModal.row.id });
       else await apiSend('/api/data/products', 'POST', payload);
       setProdModal({ open: false });
@@ -164,6 +254,18 @@ export default function ProductsPage() {
       await after();
       msg.success('حذف شد');
     } catch (e: any) { msg.error(e.message); }
+  }
+
+  /** جابه‌جایی ردیف‌ها: ابتدا در صفحه، سپس ذخیره ترتیب در دیتابیس */
+  function reorderProducts(from: number, to: number) {
+    const arr = [...products];
+    const [moved] = arr.splice(from, 1);
+    if (!moved) return;
+    arr.splice(to, 0, moved);
+    setProducts(arr);
+    apiSend('/api/products/reorder', 'POST', { ids: arr.map((p) => p.id) })
+      .then(() => msg.success('ترتیب ذخیره شد'))
+      .catch((e: any) => { msg.error(e.message); loadProducts(selSg?.id); });
   }
 
   async function generate(kind: 'serial' | 'barcode') {
@@ -194,7 +296,10 @@ export default function ProductsPage() {
       <div className="anb-page-title">
         <div>
           <h2>کالاها و گروه‌ها</h2>
-          <div className="anb-muted">ساختار سه سطحی: گروه ← زیرگروه ← کالا (برای افزودن زیرگروه ابتدا گروه و برای کالا ابتدا زیرگروه را انتخاب کنید)</div>
+          <div className="anb-muted">
+            ساختار سه سطحی: گروه ← زیرگروه ← کالا — در پنل کالاها می‌توانید ردیف‌ها را با دستگیره کنار هر ردیف
+            با ماوس جابه‌جا کنید؛ ترتیب جدید به‌صورت خودکار ذخیره می‌شود.
+          </div>
         </div>
         <Space wrap>
           <ExcelImportButton
@@ -218,6 +323,7 @@ export default function ProductsPage() {
           title="۱) گروه کالاها"
           rows={groups}
           loading={loading}
+          zebra
           selectedId={selGroup?.id}
           onSelect={(r) => setSelGroup(r)}
           onAdd={() => { fGroup.resetFields(); setGroupModal({ open: true }); }}
@@ -233,6 +339,7 @@ export default function ProductsPage() {
           title="۲) زیرگروه‌ها"
           rows={subgroups}
           loading={loading}
+          zebra
           selectedId={selSg?.id}
           disabled={!selGroup}
           hint="ابتدا یک گروه را از ستون سمت راست انتخاب کنید"
@@ -251,10 +358,31 @@ export default function ProductsPage() {
           loading={loading}
           disabled={!selSg}
           hint="ابتدا یک زیرگروه را انتخاب کنید"
-          selectedId={null}
-          onSelect={() => {}}
-          onAdd={() => { fProd.resetFields(); setProdModal({ open: true }); }}
-          onEdit={(r) => { fProd.setFieldsValue(r); setProdModal({ open: true, row: r }); }}
+          selectedId={selProd?.id ?? null}
+          onSelect={(r) => setSelProd(r)}
+          sortable
+          zebra
+          paginate={false}
+          onReorder={reorderProducts}
+          onAdd={() => {
+            fProd.resetFields();
+            fProd.setFieldsValue({ has_price: false });
+            setProdModal({ open: true });
+          }}
+          onEdit={(r) => {
+            fProd.resetFields();
+            fProd.setFieldsValue({
+              name: r.name,
+              code: r.code || '',
+              unit_id: r.unit_id ?? undefined,
+              serial: r.serial || '',
+              barcode: r.barcode || '',
+              description: r.description || '',
+              has_price: Number(r.has_price) === 1,
+              price: Number(r.price) || 0,
+            });
+            setProdModal({ open: true, row: r });
+          }}
           onDelete={(r) => del('products', r, async () => { await loadProducts(selSg.id); await loadSubgroups(selGroup.id); })}
           extra={
             <Tooltip title="چاپ کالاهای این زیرگروه">
@@ -263,14 +391,38 @@ export default function ProductsPage() {
             </Tooltip>
           }
           columns={[
-            { title: 'نام کالا', dataIndex: 'name' },
-            { title: 'کد', dataIndex: 'code', width: 80 },
-            { title: 'سریال', dataIndex: 'serial', width: 110 },
-            { title: 'بارکد', dataIndex: 'barcode', width: 110 },
-            { title: 'واحد', dataIndex: 'unit_name', width: 70 },
             {
-              title: 'موجودی', dataIndex: 'total_stock', width: 80,
+              // جای ستون «شرح فنی» بازتر است تا متن‌های بلند خوانا بمانند
+              title: 'شرح فنی', dataIndex: 'serial',
+              render: (v: any) => (v
+                ? <div className="anb-serial-cell">{v}</div>
+                : <span className="anb-muted">—</span>),
+            },
+            {
+              title: 'موجودی', dataIndex: 'total_stock', width: 72,
               render: (v: any) => <Tag color={Number(v) > 0 ? 'green' : 'default'}>{faNum(v || 0)}</Tag>,
+            },
+            {
+              title: 'قیمت', dataIndex: 'price', width: 92,
+              render: (v: any, r: any) => (Number(r.has_price) === 1
+                ? <span>{money(v, true)}</span>
+                : <span className="anb-muted">—</span>),
+            },
+            {
+              // ستون «کالا» در انتهای جدول (پس از شرح فنی)
+              title: 'کالا', dataIndex: 'name',
+              render: (v: any, r: any) => (
+                <Space size={4} align="start">
+                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v}</span>
+                  {r.description
+                    ? (
+                      <Tooltip title={<div style={{ whiteSpace: 'pre-wrap' }}>{r.description}</div>}>
+                        <InfoCircleOutlined style={{ color: '#2563eb', cursor: 'help' }} />
+                      </Tooltip>
+                    )
+                    : null}
+                </Space>
+              ),
             },
           ]}
         />
@@ -291,22 +443,39 @@ export default function ProductsPage() {
         </Form>
       </Modal>
 
-      <Modal open={prodModal.open} title={prodModal.row ? 'ویرایش کالا' : 'کالای جدید'} onCancel={() => setProdModal({ open: false })} onOk={saveProduct} okText="ذخیره" cancelText="انصراف" width={720}>
+      <Modal open={prodModal.open} title={prodModal.row ? 'ویرایش کالا' : 'کالای جدید'} onCancel={() => setProdModal({ open: false })} onOk={saveProduct} okText="ذخیره" cancelText="انصراف" width={760}>
         <Form form={fProd} layout="vertical">
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
             <Form.Item label="گروه / زیرگروه"><Input value={`${selGroup?.name || ''} / ${selSg?.name || ''}`} disabled /></Form.Item>
-            <Form.Item name="name" label="نام کالا" rules={[{ required: true }]}><Input /></Form.Item>
+            <Form.Item name="name" label="نام کالا" rules={[{ required: true, message: 'نام کالا را وارد کنید' }]}><Input /></Form.Item>
+            <Form.Item name="serial" label="شرح فنی" tooltip="مشخصات فنی، شماره سریال یا توضیح فنی کالا (جدا از شرح کالا)">
+              <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="مثلاً SN-1001 یا مشخصات فنی" />
+            </Form.Item>
+            <Form.Item name="has_price" label="این کالا دارای قیمت است؟" valuePropName="checked"
+              tooltip="اگر خیر، کالا بدون قیمت ثبت و نگهداری می‌شود">
+              <Switch checkedChildren="بله" unCheckedChildren="خیر" />
+            </Form.Item>
+            {hasPrice ? (
+              <Form.Item name="price" label="قیمت کالا" rules={[{ required: true, message: 'مبلغ قیمت را وارد کنید' }]}>
+                <InputNumber style={{ width: '100%' }} min={0} step={1000} placeholder="مثلاً 25000" />
+              </Form.Item>
+            ) : null}
+          </div>
+
+          <Form.Item name="description" label="شرح کالا" tooltip="توضیحات تکمیلی درباره کالا؛ با «شرح فنی» یکی نیست">
+            <Input.TextArea rows={3} placeholder="توضیحات تکمیلی، شرایط نگهداری، نکات خرید…" />
+          </Form.Item>
+
+          <Divider style={{ margin: '2px 0 12px' }}>اطلاعات تکمیلی کالا</Divider>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0 14px' }}>
             <Form.Item name="code" label="کد کالا"><Input /></Form.Item>
             <Form.Item name="unit_id" label="واحد">
               <Select showSearch optionFilterProp="label" options={lookups.units.map((u) => ({ value: u.id, label: u.name }))} allowClear />
             </Form.Item>
-            <Form.Item name="serial" label="سریال / شرح فنی" tooltip="کد، شماره سریال یا توضیح فنی کالا">
-              <Input placeholder="مثلاً SN-1001" />
-            </Form.Item>
             <Form.Item name="barcode" label="بارکد"><Input placeholder="مثلاً 200000000001" /></Form.Item>
-            <Form.Item name="min_qty" label="حداقل موجودی"><InputNumber style={{ width: '100%' }} min={0} /></Form.Item>
-            <Form.Item name="max_qty" label="حداکثر موجودی"><InputNumber style={{ width: '100%' }} min={0} /></Form.Item>
-            <Form.Item name="price" label="قیمت"><InputNumber style={{ width: '100%' }} min={0} /></Form.Item>
+          </div>
+          <div className="anb-muted">
+            حداقل و حداکثر موجودی هر کالا به‌صورت جداگانه برای هر انبار در صفحه «کالاهای انبار» تعریف می‌شود.
           </div>
         </Form>
       </Modal>
@@ -314,9 +483,9 @@ export default function ProductsPage() {
       <Modal
         open={labelModal.open}
         title="چاپ مشخصات کالا و بارکد"
-        onCancel={() => setLabelModal({ open: false })}
+        onCancel={() => setLabelModal({ open: false, ids: [], mode: 'label' })}
         footer={[
-          <Button key="c" onClick={() => setLabelModal({ open: false })}>بستن</Button>,
+          <Button key="c" onClick={() => setLabelModal({ open: false, ids: [], mode: 'label' })}>بستن</Button>,
           <Button key="p" type="primary" icon={<PrinterOutlined />} onClick={doPrint}>چاپ</Button>,
         ]}
         width={820}

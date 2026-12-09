@@ -58,6 +58,14 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
     if (entity === 'products') {
       data.created_at = new Date().toISOString();
+      if (data.has_price !== undefined) data.has_price = data.has_price ? 1 : 0;
+      if (data.has_price === 0) data.price = 0;
+      // کالای جدید در انتهای لیست زیرگروه خود قرار می‌گیرد
+      const last = one<any>(
+        'SELECT COALESCE(MAX(sort_order), 0) AS m FROM products WHERE subgroup_id IS ?',
+        data.subgroup_id ?? null
+      );
+      data.sort_order = Number(last?.m || 0) + 1;
     }
     if (entity === 'persons') {
       data.created_at = new Date().toISOString();
@@ -108,6 +116,10 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     }
     if (typeof data.suspended === 'boolean') data.suspended = data.suspended ? 1 : 0;
     if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
+    if (entity === 'products' && data.has_price !== undefined) {
+      data.has_price = data.has_price ? 1 : 0;
+      if (data.has_price === 0) data.price = 0;
+    }
 
     const cols = Object.keys(data);
     if (!cols.length) return fail('داده‌ای برای ویرایش وجود ندارد');

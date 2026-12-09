@@ -101,6 +101,34 @@ function seed(db: Database.Database) {
   }
 }
 
+/**
+ * مهاجرت‌های سبک و idempotent (بدون حذف داده).
+ * schema.sql با CREATE TABLE IF NOT EXISTS فقط جدول‌های جدید را می‌سازد؛
+ * ستون‌های اضافه‌شده به جدول‌های موجود باید با ALTER TABLE اضافه شوند.
+ */
+function migrate(db: Database.Database) {
+  const columns = (db.prepare('PRAGMA table_info(products)').all() as any[]).map((c) => String(c.name));
+  const missing: string[] = [];
+  const add = (name: string, ddl: string) => {
+    if (columns.includes(name)) return;
+    db.exec(`ALTER TABLE products ADD COLUMN ${ddl}`);
+    missing.push(name);
+  };
+
+  // ۱) قیمت اختیاری کالا
+  add('has_price', 'has_price INTEGER NOT NULL DEFAULT 0');
+  // ۲) شرح کالا (جدا از شرح فنی/سریال)
+  add('description', 'description TEXT');
+  // ۳) ترتیب دستی ردیف‌ها (Drag & Drop)
+  add('sort_order', 'sort_order INTEGER NOT NULL DEFAULT 0');
+
+  // کالاهای قدیمی که قیمت دارند، «دارای قیمت» علامت می‌خورند
+  db.exec('UPDATE products SET has_price = 1 WHERE has_price = 0 AND price > 0');
+  // ترتیب اولیه برای داده‌های قبلی (بر اساس شناسه)
+  db.exec('UPDATE products SET sort_order = id WHERE sort_order = 0');
+  if (missing.length) console.log('[db] migrated products columns:', missing.join(', '));
+}
+
 let cached: Database.Database | null = null;
 
 export function getDb(): Database.Database {
@@ -112,6 +140,7 @@ export function getDb(): Database.Database {
   }
   const db = openDatabase(DB_FILE);
   db.exec(SCHEMA);
+  migrate(db);
   seed(db);
   g.__anb_db = db;
   cached = db;

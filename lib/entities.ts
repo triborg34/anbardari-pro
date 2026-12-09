@@ -124,7 +124,7 @@ export const ENTITIES: Record<string, EntityDef> = {
   products: {
     table: 'products',
     module: 'products',
-    fields: ['subgroup_id', 'name', 'code', 'serial', 'barcode', 'unit_id', 'min_qty', 'max_qty', 'price', 'active'],
+    fields: ['subgroup_id', 'name', 'code', 'serial', 'barcode', 'unit_id', 'min_qty', 'max_qty', 'price', 'has_price', 'description', 'active'],
     required: ['name'],
     list: (f) => {
       const where: string[] = ['1=1'];
@@ -142,7 +142,7 @@ export const ENTITIES: Record<string, EntityDef> = {
               LEFT JOIN product_groups g ON g.id = s.group_id
               LEFT JOIN units u ON u.id = p.unit_id
               WHERE ${where.join(' AND ')} ${s.clause}
-              ORDER BY g.name, s.name, p.name`,
+              ORDER BY COALESCE(p.sort_order, 0), p.name`,
         params: [...params, ...s.params],
       };
     },

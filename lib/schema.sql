@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS products (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   subgroup_id INTEGER, name TEXT NOT NULL, code TEXT, serial TEXT, barcode TEXT,
   unit_id INTEGER, min_qty REAL DEFAULT 0, max_qty REAL DEFAULT 0, price REAL DEFAULT 0,
+  has_price INTEGER NOT NULL DEFAULT 0, description TEXT, sort_order INTEGER NOT NULL DEFAULT 0,
   active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
 );
 
