@@ -319,12 +319,34 @@ export default function ProductsPage() {
     } catch (e: any) { msg.error(e.message); }
   }
 
-  /** یک ردیف «افزودن به انبار» به فرم کالا اضافه می‌کند */
+  type WhRow = { warehouse_id?: number; qty: number; min_qty: number; max_qty: number; location: string };
+
+  /** ردیف پیش‌فرض انبار/موجودی (اولین انبار) */
+  function defaultWhRow(): WhRow {
+    return { warehouse_id: lookups.warehouses[0]?.id, qty: 0, min_qty: 0, max_qty: 0, location: '' };
+  }
+
+  /** یک ردیف «انبار و موجودی» به فرم کالا اضافه می‌کند */
   function addWhRow() {
-    setWhDraft((prev) => [
-      ...prev,
-      { warehouse_id: prev.length ? undefined : lookups.warehouses[0]?.id, qty: 0, min_qty: 0, max_qty: 0, location: '' },
-    ]);
+    setWhDraft((prev) => [...prev, { ...defaultWhRow(), warehouse_id: undefined }]);
+  }
+
+  /** در حالت ویرایش، موجودی فعلی کالا در انبارها را در فرم نشان می‌دهد */
+  async function loadWhRows(productId: number) {
+    setWhDraft([defaultWhRow()]);
+    try {
+      const d = await apiGet<{ rows: any[] }>(`/api/stock?product_id=${productId}`);
+      const rows = (d.rows || []).map((r: any) => ({
+        warehouse_id: Number(r.warehouse_id),
+        qty: Number(r.initial_qty) || 0,
+        min_qty: Number(r.min_qty) || 0,
+        max_qty: Number(r.max_qty) || 0,
+        location: r.location || '',
+      }));
+      if (rows.length) setWhDraft(rows);
+    } catch {
+      /* اگر دسترسی انبار نبود، فرم با ردیف پیش‌فرض باز می‌شود */
+    }
   }
 
   function patchWhRow(i: number, patch: Partial<{ warehouse_id?: number; qty: number; min_qty: number; max_qty: number; location: string }>) {
@@ -470,7 +492,7 @@ export default function ProductsPage() {
           onAdd={() => {
             fProd.resetFields();
             fProd.setFieldsValue({ has_price: false });
-            setWhDraft([]);
+            setWhDraft([defaultWhRow()]);
             setProdModal({ open: true });
           }}
           onEdit={(r) => {
@@ -485,7 +507,7 @@ export default function ProductsPage() {
               has_price: Number(r.has_price) === 1,
               price: Number(r.price) || 0,
             });
-            setWhDraft([]);
+            void loadWhRows(r.id);
             setProdModal({ open: true, row: r });
           }}
           onDelete={(r) => del('products', r, async () => { await loadProducts(selSg.id); await loadSubgroups(selGroup.id); })}
@@ -513,11 +535,27 @@ export default function ProductsPage() {
                 : <span className="anb-muted">—</span>),
             },
             {
-              title: 'موجودی', dataIndex: 'total_stock', width: 72,
+              title: 'موجودی',
+              dataIndex: 'total_stock',
+              width: 82,
+              // کلیک روی سرستون: مرتب‌سازی بر اساس موجودی
+              sorter: (a: any, b: any) => (Number(a.total_stock) || 0) - (Number(b.total_stock) || 0),
+              sortDirections: ['descend', 'ascend'],
+              showSorterTooltip: { title: 'مرتب‌سازی بر اساس موجودی' },
               render: (v: any) => <Tag color={Number(v) > 0 ? 'green' : 'default'}>{faNum(v || 0)}</Tag>,
             },
             {
-              title: 'قیمت', dataIndex: 'price', width: 92,
+              title: 'قیمت',
+              dataIndex: 'price',
+              width: 100,
+              // کلیک روی سرستون: مرتب‌سازی بر اساس قیمت
+              sorter: (a: any, b: any) => {
+                const pa = Number(a.has_price) === 1 ? Number(a.price) || 0 : -1;
+                const pb = Number(b.has_price) === 1 ? Number(b.price) || 0 : -1;
+                return pa - pb;
+              },
+              sortDirections: ['descend', 'ascend'],
+              showSorterTooltip: { title: 'مرتب‌سازی بر اساس قیمت (کالاهای بدون قیمت آخر)' },
               render: (v: any, r: any) => (Number(r.has_price) === 1
                 ? <span>{money(v, true)}</span>
                 : <span className="anb-muted">—</span>),
@@ -628,10 +666,10 @@ export default function ProductsPage() {
             </Form.Item>
             <Form.Item name="barcode" label="بارکد"><Input placeholder="مثلاً 200000000001" /></Form.Item>
           </div>
-          <Divider style={{ margin: '2px 0 12px' }}>افزودن به انبار (اختیاری)</Divider>
+          <Divider style={{ margin: '2px 0 12px' }}>انبار و موجودی</Divider>
           <div className="anb-muted" style={{ fontSize: 12, marginBottom: 8 }}>
-            اگر انبار را انتخاب کنید، کالا همزمان در «کالاهای انبار» با همین موجودی اولیه، حداقل/حداکثر و قفسه ثبت می‌شود.
-            می‌توانید کالا را به چند انبار اضافه کنید.
+            موجودی واردشده برای انبار انتخاب‌شده ثبت می‌شود و در «کالاهای انبار» دیده می‌شود.
+            با دکمهٔ «افزودن انبار دیگر» می‌توانید کالا را در چند انبار تعریف کنید.
           </div>
 
           {whDraft.map((w, i) => (
@@ -650,7 +688,7 @@ export default function ProductsPage() {
               <InputNumber
                 min={0}
                 style={{ width: '100%' }}
-                placeholder="موجودی اولیه"
+                placeholder="موجودی"
                 value={w.qty}
                 onChange={(v) => patchWhRow(i, { qty: Number(v) || 0 })}
               />
@@ -683,7 +721,7 @@ export default function ProductsPage() {
           ))}
 
           <Button size="small" icon={<PlusOutlined />} onClick={addWhRow} disabled={!lookups.warehouses.length}>
-            افزودن به انبار
+            افزودن انبار دیگر
           </Button>
           {!lookups.warehouses.length ? (
             <span className="anb-muted" style={{ fontSize: 12, marginInlineStart: 8 }}>ابتدا در بخش «انبارها» یک انبار تعریف کنید.</span>
