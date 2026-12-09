@@ -8,7 +8,10 @@ export async function GET() {
   try {
     await requireUser();
     return ok({
-      persons: all('SELECT id, name, code, suspended, group_id FROM persons ORDER BY name'),
+      persons: all(
+        `SELECT id, name, code, suspended, group_id, phone, mobile, email, address, national_id
+         FROM persons ORDER BY name`
+      ),
       person_groups: all('SELECT id, name FROM person_groups ORDER BY name'),
       warehouses: all('SELECT id, name, code, active FROM warehouses ORDER BY name'),
       units: all('SELECT id, name FROM units ORDER BY name'),

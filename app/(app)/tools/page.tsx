@@ -5,7 +5,7 @@ import { Button, Card, Col, Divider, Input, InputNumber, Row, Select, Space, Sta
 import { SwapOutlined, CalculatorOutlined, ClockCircleOutlined, BankOutlined } from '@ant-design/icons';
 import JalaliDate from '@/components/JalaliDate';
 import * as jalaaliNs from 'jalaali-js';
-const jalaali: any = (jalaaliNs as any).default ?? jalaaliNs;
+const jalaali: any = jalaaliNs;
 import { faNum, isoToJalali, jalaliToISO, J_MONTHS, formatJalaliLong, enNum } from '@/lib/format';
 import { numberToWordsAr, numberToWordsEn, numberToWordsFa, toPersianLetters, accountToSheba, validateSheba } from '@/lib/words';
 

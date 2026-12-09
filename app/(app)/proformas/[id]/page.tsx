@@ -155,13 +155,17 @@ export default function ProformaEditorPage() {
     ]);
   }
 
+  /** با انتخاب شخص، مشخصات و شماره‌های تماس او خودکار پر می‌شود */
   function onPickPerson(personId?: number) {
     if (!personId) return;
     const p = (lookups.persons || []).find((x: any) => x.id === personId);
     if (!p) return;
+    const phone = [p.phone, p.mobile].map((x: any) => String(x || '').trim()).filter(Boolean);
     form.setFieldsValue({
+      person_id: personId,
       buyer_name: p.name || '',
-      buyer_phone: p.mobile || p.phone || '',
+      // اگر هم تلفن ثابت و هم موبایل داشت، هر دو در یک فیلد می‌آید
+      buyer_phone: phone.join(' — '),
       buyer_address: p.address || '',
       buyer_economic_code: p.economic_code || '',
       buyer_national_id: p.national_id || '',

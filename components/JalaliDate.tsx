@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { Button, Input, Popover, Select, Space } from 'antd';
 import { CalendarOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons';
 import * as jalaaliNs from 'jalaali-js';
-const jalaali: any = (jalaaliNs as any).default ?? jalaaliNs;
+const jalaali: any = jalaaliNs;
 import { J_MONTHS, enNum, faNum, isoToJalali, jalaliToISO } from '@/lib/format';
 
 const WEEK = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];

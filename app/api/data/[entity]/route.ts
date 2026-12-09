@@ -164,11 +164,22 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     }
     if (entity === 'product_groups') {
       const subs = all<any>('SELECT id FROM product_subgroups WHERE group_id = ?', id);
+      // ردیف‌های انبارِ کالاهای این گروه هم پاک می‌شوند تا دادهٔ یتیم نماند
+      run(
+        `DELETE FROM warehouse_items WHERE product_id IN (
+           SELECT p.id FROM products p JOIN product_subgroups s ON s.id = p.subgroup_id WHERE s.group_id = ?
+         )`,
+        id
+      );
       for (const s of subs) run('DELETE FROM products WHERE subgroup_id = ?', s.id);
       run('DELETE FROM product_subgroups WHERE group_id = ?', id);
     }
     if (entity === 'product_subgroups') {
+      run('DELETE FROM warehouse_items WHERE product_id IN (SELECT id FROM products WHERE subgroup_id = ?)', id);
       run('DELETE FROM products WHERE subgroup_id = ?', id);
+    }
+    if (entity === 'products') {
+      run('DELETE FROM warehouse_items WHERE product_id = ?', id);
     }
     if (entity === 'persons') run('DELETE FROM movements WHERE person_id = ? AND document_id IS NULL', id);
     run(`DELETE FROM ${def.table} WHERE id = ?`, id);

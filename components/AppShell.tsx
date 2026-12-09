@@ -193,8 +193,8 @@ export default function AppShell({
   return (
     <Layout className="anb-shell">
       {ctx}
-      <Sider className="no-print" width={236} collapsedWidth={0} breakpoint="lg" collapsed={collapsed}
-        onCollapse={(c) => setCollapsed(c)} style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'auto' }}>
+      <Sider className="no-print anb-sider" width={236} collapsedWidth={0} breakpoint="lg" collapsed={collapsed}
+        onCollapse={(c) => setCollapsed(c)}>
         <div className="anb-logo" onClick={() => router.push('/dashboard')}>
           <InboxOutlined style={{ fontSize: 20 }} />
           <span>انبارداری حرفه‌ای</span>

@@ -86,6 +86,23 @@ a {
   padding: 16px 20px 44px;
 }
 
+/* نوار کناری: آخرین آیتم منو (ابزارها) نباید زیر نوار وضعیت ثابت پایین بیفتد */
+.anb-sider {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  /* ارتفاع نوار وضعیت + کمی فاصله، تا آخرین آیتم منو بالای آن بماند */
+  padding-bottom: 38px;
+}
+
+.anb-sider .ant-layout-sider-children {
+  height: auto;
+  min-height: 100%;
+}
+
 .anb-page-title {
   display: flex;
   align-items: center;

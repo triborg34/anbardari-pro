@@ -187,6 +187,8 @@ export default function ProductsPage() {
   const [sgDraftInput, setSgDraftInput] = useState('');
   const [sgModal, setSgModal] = useState<{ open: boolean; row?: any }>({ open: false });
   const [prodModal, setProdModal] = useState<{ open: boolean; row?: any }>({ open: false });
+  /** انبارهایی که کالا همزمان با ثبت در آن‌ها تعریف می‌شود */
+  const [whDraft, setWhDraft] = useState<Array<{ warehouse_id?: number; qty: number; min_qty: number; max_qty: number; location: string }>>([]);
   const [labelModal, setLabelModal] = useState<{ open: boolean; ids: number[]; mode: 'spec' | 'label' }>({
     open: false, ids: [], mode: 'label',
   });
@@ -288,13 +290,45 @@ export default function ProductsPage() {
         has_price: withPrice ? 1 : 0,
         price: withPrice ? Number(v.price || 0) : 0,
       };
-      if (prodModal.row) await apiSend('/api/data/products', 'PUT', { ...payload, id: prodModal.row.id });
-      else await apiSend('/api/data/products', 'POST', payload);
+      let productId: number | undefined = prodModal.row?.id;
+      if (prodModal.row) {
+        await apiSend('/api/data/products', 'PUT', { ...payload, id: prodModal.row.id });
+      } else {
+        const res = await apiSend<any>('/api/data/products', 'POST', payload);
+        productId = Number(res?.id) || undefined;
+      }
+      // افزودن مستقیم کالا به انبارهای انتخاب‌شده (اختیاری)
+      const additions = whDraft.filter((w) => w.warehouse_id);
+      if (productId) {
+        for (const w of additions) {
+          await apiSend('/api/stock', 'PUT', {
+            warehouse_id: w.warehouse_id,
+            product_id: productId,
+            initial_qty: Number(w.qty) || 0,
+            min_qty: Number(w.min_qty) || 0,
+            max_qty: Number(w.max_qty) || 0,
+            location: w.location || '',
+          });
+        }
+      }
       setProdModal({ open: false });
+      setWhDraft([]);
       invalidateLookups();
       await loadProducts(selSg.id);
-      msg.success('ذخیره شد');
+      msg.success(additions.length ? `ذخیره شد — کالا به ${faNum(additions.length)} انبار اضافه شد` : 'ذخیره شد');
     } catch (e: any) { msg.error(e.message); }
+  }
+
+  /** یک ردیف «افزودن به انبار» به فرم کالا اضافه می‌کند */
+  function addWhRow() {
+    setWhDraft((prev) => [
+      ...prev,
+      { warehouse_id: prev.length ? undefined : lookups.warehouses[0]?.id, qty: 0, min_qty: 0, max_qty: 0, location: '' },
+    ]);
+  }
+
+  function patchWhRow(i: number, patch: Partial<{ warehouse_id?: number; qty: number; min_qty: number; max_qty: number; location: string }>) {
+    setWhDraft((prev) => prev.map((w, ix) => (ix === i ? { ...w, ...patch } : w)));
   }
 
   async function del(entity: string, row: any, after: () => Promise<void> | void) {
@@ -436,6 +470,7 @@ export default function ProductsPage() {
           onAdd={() => {
             fProd.resetFields();
             fProd.setFieldsValue({ has_price: false });
+            setWhDraft([]);
             setProdModal({ open: true });
           }}
           onEdit={(r) => {
@@ -450,6 +485,7 @@ export default function ProductsPage() {
               has_price: Number(r.has_price) === 1,
               price: Number(r.price) || 0,
             });
+            setWhDraft([]);
             setProdModal({ open: true, row: r });
           }}
           onDelete={(r) => del('products', r, async () => { await loadProducts(selSg.id); await loadSubgroups(selGroup.id); })}
@@ -592,8 +628,68 @@ export default function ProductsPage() {
             </Form.Item>
             <Form.Item name="barcode" label="بارکد"><Input placeholder="مثلاً 200000000001" /></Form.Item>
           </div>
-          <div className="anb-muted">
-            حداقل و حداکثر موجودی هر کالا به‌صورت جداگانه برای هر انبار در صفحه «کالاهای انبار» تعریف می‌شود.
+          <Divider style={{ margin: '2px 0 12px' }}>افزودن به انبار (اختیاری)</Divider>
+          <div className="anb-muted" style={{ fontSize: 12, marginBottom: 8 }}>
+            اگر انبار را انتخاب کنید، کالا همزمان در «کالاهای انبار» با همین موجودی اولیه، حداقل/حداکثر و قفسه ثبت می‌شود.
+            می‌توانید کالا را به چند انبار اضافه کنید.
+          </div>
+
+          {whDraft.map((w, i) => (
+            <div
+              key={i}
+              style={{ display: 'grid', gridTemplateColumns: '1.4fr .8fr .7fr .7fr 1fr auto', gap: 6, marginBottom: 6 }}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="انبار"
+                value={w.warehouse_id}
+                onChange={(v) => patchWhRow(i, { warehouse_id: Number(v) })}
+                options={lookups.warehouses.map((x: any) => ({ value: x.id, label: x.name }))}
+              />
+              <InputNumber
+                min={0}
+                style={{ width: '100%' }}
+                placeholder="موجودی اولیه"
+                value={w.qty}
+                onChange={(v) => patchWhRow(i, { qty: Number(v) || 0 })}
+              />
+              <InputNumber
+                min={0}
+                style={{ width: '100%' }}
+                placeholder="حداقل"
+                value={w.min_qty}
+                onChange={(v) => patchWhRow(i, { min_qty: Number(v) || 0 })}
+              />
+              <InputNumber
+                min={0}
+                style={{ width: '100%' }}
+                placeholder="حداکثر"
+                value={w.max_qty}
+                onChange={(v) => patchWhRow(i, { max_qty: Number(v) || 0 })}
+              />
+              <Input
+                placeholder="قفسه"
+                value={w.location}
+                onChange={(e) => patchWhRow(i, { location: e.target.value })}
+              />
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => setWhDraft((prev) => prev.filter((_x, ix) => ix !== i))}
+              />
+            </div>
+          ))}
+
+          <Button size="small" icon={<PlusOutlined />} onClick={addWhRow} disabled={!lookups.warehouses.length}>
+            افزودن به انبار
+          </Button>
+          {!lookups.warehouses.length ? (
+            <span className="anb-muted" style={{ fontSize: 12, marginInlineStart: 8 }}>ابتدا در بخش «انبارها» یک انبار تعریف کنید.</span>
+          ) : null}
+          <div className="anb-muted" style={{ marginTop: 6 }}>
+            حداقل و حداکثر موجودی هر کالا را می‌توانید بعداً در صفحه «کالاهای انبار» هم تغییر دهید.
           </div>
         </Form>
       </Modal>
