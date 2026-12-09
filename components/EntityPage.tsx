@@ -194,7 +194,7 @@ export default function EntityPage({
       base.push({
         title: 'عملیات',
         key: '__actions',
-        width: 150,
+        width: 178,
         render: (_: any, r: any) => <Space size={4}>{rowActions(r)}</Space>,
       });
     }

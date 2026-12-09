@@ -67,7 +67,7 @@ export default function PersonsPage() {
         }
         rowActions={(row) => (
           <Space size={2}>
-            <Tooltip title={row.suspended ? 'وصل همکاری' : 'قطع همکاری'}>
+            <Tooltip title={row.suspended ? 'این شخص دوباره فعال می‌شود' : 'همکاری این شخص با ما قطع می‌شود'}>
               <Button
                 size="small"
                 type="text"
@@ -75,7 +75,7 @@ export default function PersonsPage() {
                 icon={row.suspended ? <UndoOutlined /> : <StopOutlined />}
                 onClick={(e) => { e.stopPropagation(); toggleSuspend(row); }}
               >
-                {row.suspended ? 'وصل' : 'قطع'}
+                {row.suspended ? 'وصل همکاری' : 'قطع همکاری'}
               </Button>
             </Tooltip>
           </Space>

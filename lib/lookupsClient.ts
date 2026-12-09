@@ -23,10 +23,17 @@ let cache: Lookups | null = null;
 let inflight: Promise<Lookups> | null = null;
 const listeners = new Set<(l: Lookups) => void>();
 
+/**
+ * باطل‌کردن کش تعاریف پس از ایجاد/ویرایش/حذف.
+ * داده‌های تازه بلافاصله دوباره خوانده و به همهٔ کامپوننت‌های متصل داده می‌شود؛
+ * اگر فقط کش پاک شود و دوباره خوانده نشود، لیست‌های کشویی (مثل «گروه» اشخاص)
+ * تا رفرش صفحه خالی می‌مانند.
+ */
 export function invalidateLookups() {
   cache = null;
   inflight = null;
-  listeners.forEach((l) => l(EMPTY));
+  if (typeof window === 'undefined') return;
+  void loadLookups(true);
 }
 
 export function loadLookups(force = false): Promise<Lookups> {

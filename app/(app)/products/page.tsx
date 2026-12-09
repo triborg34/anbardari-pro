@@ -182,6 +182,9 @@ export default function ProductsPage() {
   const lookups = useLookups();
 
   const [groupModal, setGroupModal] = useState<{ open: boolean; row?: any }>({ open: false });
+  /** زیرگروه‌هایی که همراه گروه جدید/ویرایش‌شده تعریف می‌شوند (اختیاری، هر تعداد) */
+  const [sgDraft, setSgDraft] = useState<string[]>([]);
+  const [sgDraftInput, setSgDraftInput] = useState('');
   const [sgModal, setSgModal] = useState<{ open: boolean; row?: any }>({ open: false });
   const [prodModal, setProdModal] = useState<{ open: boolean; row?: any }>({ open: false });
   const [labelModal, setLabelModal] = useState<{ open: boolean; ids: number[]; mode: 'spec' | 'label' }>({
@@ -216,13 +219,46 @@ export default function ProductsPage() {
   async function saveGroup() {
     const v = await fGroup.validateFields();
     try {
-      if (groupModal.row) await apiSend('/api/data/product_groups', 'PUT', { ...v, id: groupModal.row.id });
-      else await apiSend('/api/data/product_groups', 'POST', v);
+      let gid = groupModal.row?.id as number | undefined;
+      if (groupModal.row) {
+        await apiSend('/api/data/product_groups', 'PUT', { ...v, id: groupModal.row.id });
+      } else {
+        const res = await apiSend<any>('/api/data/product_groups', 'POST', v);
+        gid = Number(res?.id || res?.row?.id) || undefined;
+        if (!gid) {
+          const g = await apiGet<{ rows: any[] }>('/api/data/product_groups');
+          gid = g.rows.find((x: any) => x.name === v.name)?.id;
+        }
+      }
+      // زیرگروه‌های اختیاری که همراه گروه تعریف می‌شوند
+      if (gid) {
+        for (const name of sgDraft) {
+          await apiSend('/api/data/product_subgroups', 'POST', { group_id: gid, name });
+        }
+      }
+      const added = sgDraft.length;
+      setSgDraft([]);
+      setSgDraftInput('');
       setGroupModal({ open: false });
       invalidateLookups();
-      await loadGroups();
-      msg.success('ذخیره شد');
+      const g = await apiGet<{ rows: any[] }>('/api/data/product_groups');
+      setGroups(g.rows);
+      if (gid) {
+        const picked = g.rows.find((x: any) => x.id === gid) || null;
+        if (picked) setSelGroup(picked);
+      } else {
+        await loadSubgroups(selGroup?.id);
+      }
+      msg.success(added ? `ذخیره شد — ${faNum(added)} زیرگروه اضافه شد` : 'ذخیره شد');
     } catch (e: any) { msg.error(e.message); }
+  }
+
+  /** افزودن نام زیرگروه به فهرست پیش‌نویس (هنگام ساخت/ویرایش گروه) */
+  function addSgDraft() {
+    const name = sgDraftInput.trim();
+    if (!name) return;
+    setSgDraft((prev) => (prev.includes(name) ? prev : [...prev, name]));
+    setSgDraftInput('');
   }
 
   async function saveSg() {
@@ -359,8 +395,8 @@ export default function ProductsPage() {
           zebra
           selectedId={selGroup?.id}
           onSelect={(r) => setSelGroup(r)}
-          onAdd={() => { fGroup.resetFields(); setGroupModal({ open: true }); }}
-          onEdit={(r) => { fGroup.setFieldsValue(r); setGroupModal({ open: true, row: r }); }}
+          onAdd={() => { fGroup.resetFields(); setSgDraft([]); setSgDraftInput(''); setGroupModal({ open: true }); }}
+          onEdit={(r) => { fGroup.setFieldsValue(r); setSgDraft([]); setSgDraftInput(''); setGroupModal({ open: true, row: r }); loadSubgroups(r.id); }}
           onDelete={(r) => del('product_groups', r, async () => { if (selGroup?.id === r.id) setSelGroup(null); await loadGroups(); })}
           columns={[
             { title: 'نام گروه', dataIndex: 'name' },
@@ -471,11 +507,51 @@ export default function ProductsPage() {
       </div>
 
       {/* ---------- modals ---------- */}
-      <Modal open={groupModal.open} title={groupModal.row ? 'ویرایش گروه' : 'گروه جدید'} onCancel={() => setGroupModal({ open: false })} onOk={saveGroup} okText="ذخیره" cancelText="انصراف">
+      <Modal open={groupModal.open} title={groupModal.row ? 'ویرایش گروه' : 'گروه جدید'} onCancel={() => setGroupModal({ open: false })} onOk={saveGroup} okText="ذخیره" cancelText="انصراف" width={560}>
         <Form form={fGroup} layout="vertical">
           <Form.Item name="name" label="نام گروه" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="code" label="کد گروه"><Input /></Form.Item>
         </Form>
+
+        <Divider style={{ margin: '4px 0 10px' }}>زیرگروه‌ها (اختیاری — هر تعداد بخواهید)</Divider>
+
+        {groupModal.row ? (
+          <div style={{ marginBottom: 8 }}>
+            {(subgroups.length ? subgroups : []).map((s: any) => (
+              <Tag key={s.id} color="blue" style={{ marginBottom: 4 }}>{s.name}</Tag>
+            ))}
+            {!subgroups.length && <span className="anb-muted" style={{ fontSize: 12 }}>این گروه هنوز زیرگروهی ندارد.</span>}
+          </div>
+        ) : null}
+
+        <Space.Compact style={{ width: '100%' }}>
+          <Input
+            placeholder="نام زیرگروه جدید، مثلاً «کاغذ» — با Enter اضافه کنید"
+            value={sgDraftInput}
+            onChange={(e) => setSgDraftInput(e.target.value)}
+            onPressEnter={() => addSgDraft()}
+          />
+          <Button icon={<PlusOutlined />} onClick={addSgDraft}>افزودن</Button>
+        </Space.Compact>
+
+        <div style={{ marginTop: 8 }}>
+          {sgDraft.map((name, i) => (
+            <Tag
+              key={`${name}-${i}`}
+              closable
+              color="green"
+              style={{ marginBottom: 4 }}
+              onClose={() => setSgDraft((prev) => prev.filter((_x, ix) => ix !== i))}
+            >
+              {name}
+            </Tag>
+          ))}
+          {!sgDraft.length && (
+            <span className="anb-muted" style={{ fontSize: 12 }}>
+              می‌توانید هنگام ساخت گروه، چند زیرگروه هم اضافه کنید یا بعداً از ستون «۲) زیرگروه‌ها» اضافه کنید.
+            </span>
+          )}
+        </div>
       </Modal>
 
       <Modal open={sgModal.open} title={sgModal.row ? 'ویرایش زیرگروه' : 'زیرگروه جدید'} onCancel={() => setSgModal({ open: false })} onOk={saveSg} okText="ذخیره" cancelText="انصراف">
