@@ -148,6 +148,15 @@ function migrate(db: Database.Database) {
   addPf('buyer_mobile', 'buyer_mobile TEXT');
   addPf('has_discount', 'has_discount INTEGER NOT NULL DEFAULT 1');
 
+  // ── زیرگروه‌های تودرتو: هر زیرگروه می‌تواند زیرگروه داشته باشد ──
+  const sgCols = (db.prepare('PRAGMA table_info(product_subgroups)').all() as any[]).map((c) => String(c.name));
+  if (!sgCols.includes('parent_id')) {
+    db.exec('ALTER TABLE product_subgroups ADD COLUMN parent_id INTEGER');
+    console.log('[db] added product_subgroups.parent_id');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_psg_group ON product_subgroups(group_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_psg_parent ON product_subgroups(parent_id)');
+
   // پانویس قدیمی که تاریخ اعتبار را نشان نمی‌داد → نسخهٔ دارای متغیر تاریخ
   db.exec(
     `UPDATE settings SET value = 'این فاکتور تا تاریخ {valid_until} معتبر است و پس از تأیید خریدار قابل تبدیل به فاکتور رسمی می‌باشد.'

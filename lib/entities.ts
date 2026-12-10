@@ -105,17 +105,29 @@ export const ENTITIES: Record<string, EntityDef> = {
   product_subgroups: {
     table: 'product_subgroups',
     module: 'products',
-    fields: ['group_id', 'name'],
+    fields: ['group_id', 'parent_id', 'name'],
     required: ['name', 'group_id'],
     list: (f) => {
       const where: string[] = ['1=1'];
       const params: any[] = [];
       if (f.group_id) { where.push('s.group_id = ?'); params.push(Number(f.group_id)); }
+      // فیلتر بر اساس والد: 'null' یعنی فقط زیرگروه‌های سطح اول
+      if (f.parent_id !== undefined && f.parent_id !== '') {
+        if (String(f.parent_id) === 'null' || String(f.parent_id) === '0') {
+          where.push('s.parent_id IS NULL');
+        } else {
+          where.push('s.parent_id = ?');
+          params.push(Number(f.parent_id));
+        }
+      }
       const s = searchable(f.q, ['s.name']);
       return {
-        sql: `SELECT s.*, g.name AS group_name,
-                     (SELECT COUNT(*) FROM products p WHERE p.subgroup_id = s.id) AS product_count
-              FROM product_subgroups s LEFT JOIN product_groups g ON g.id = s.group_id
+        sql: `SELECT s.*, g.name AS group_name, par.name AS parent_name,
+                     (SELECT COUNT(*) FROM products p WHERE p.subgroup_id = s.id) AS product_count,
+                     (SELECT COUNT(*) FROM product_subgroups c WHERE c.parent_id = s.id) AS child_count
+              FROM product_subgroups s
+              LEFT JOIN product_groups g ON g.id = s.group_id
+              LEFT JOIN product_subgroups par ON par.id = s.parent_id
               WHERE ${where.join(' AND ')} ${s.clause} ORDER BY s.name`,
         params: [...params, ...s.params],
       };
@@ -129,8 +141,19 @@ export const ENTITIES: Record<string, EntityDef> = {
     list: (f) => {
       const where: string[] = ['1=1'];
       const params: any[] = [];
-      if (f.subgroup_id) { where.push('p.subgroup_id = ?'); params.push(Number(f.subgroup_id)); }
-      if (f.group_id) { where.push('pg.id = ?'); params.push(Number(f.group_id)); }
+      if (f.subgroup_id) {
+        if (f.include_children === '1' || f.include_children === 1) {
+          // زیرگروه انتخاب‌شده + همه زیرگروه‌های تودرتوی آن
+          where.push(
+            `p.subgroup_id IN (WITH RECURSIVE tree(id) AS (SELECT ? UNION ALL SELECT s2.id FROM product_subgroups s2 JOIN tree t ON s2.parent_id = t.id) SELECT id FROM tree)`
+          );
+          params.push(Number(f.subgroup_id));
+        } else {
+          where.push('p.subgroup_id = ?');
+          params.push(Number(f.subgroup_id));
+        }
+      }
+      if (f.group_id) { where.push('g.id = ?'); params.push(Number(f.group_id)); }
       // جستجو در نام، کد، بارکد، سریال و «شرح کالا»
       const s = searchable(f.q, ['p.name', 'p.code', 'p.barcode', 'p.serial', 'p.description']);
       return {

@@ -175,8 +175,24 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
       run('DELETE FROM product_subgroups WHERE group_id = ?', id);
     }
     if (entity === 'product_subgroups') {
-      run('DELETE FROM warehouse_items WHERE product_id IN (SELECT id FROM products WHERE subgroup_id = ?)', id);
-      run('DELETE FROM products WHERE subgroup_id = ?', id);
+      // حذف آبشاری: خودِ زیرگروه + همه زیرگروه‌های تودرتو + کالاها و ردیف‌های انبارشان
+      const ids: number[] = [];
+      const stack = [id];
+      while (stack.length) {
+        const cur = stack.pop() as number;
+        if (ids.includes(cur)) continue;
+        ids.push(cur);
+        for (const ch of all<any>('SELECT id FROM product_subgroups WHERE parent_id = ?', cur)) stack.push(Number(ch.id));
+      }
+      const marks = ids.map(() => '?').join(',');
+      run(
+        `DELETE FROM warehouse_items WHERE product_id IN (SELECT id FROM products WHERE subgroup_id IN (${marks}))`,
+        ...ids
+      );
+      run(`DELETE FROM products WHERE subgroup_id IN (${marks})`, ...ids);
+      run(`DELETE FROM product_subgroups WHERE id IN (${marks})`, ...ids);
+      logAudit(user, 'حذف رکورد', def.module, `${entity}#${id} (+${ids.length - 1} زیرگروه تودرتو)`);
+      return ok();
     }
     if (entity === 'products') {
       run('DELETE FROM warehouse_items WHERE product_id = ?', id);

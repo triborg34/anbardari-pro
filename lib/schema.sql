@@ -44,7 +44,10 @@ CREATE TABLE IF NOT EXISTS product_groups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, code TEXT
 );
 CREATE TABLE IF NOT EXISTS product_subgroups (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, name TEXT NOT NULL
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  group_id INTEGER NOT NULL,          -- گروه والد (همیشه پر است، حتی برای زیرِ زیرگروه)
+  parent_id INTEGER,                  -- زیرگروه والد؛ NULL = زیرگروه سطح اول گروه
+  name TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS products (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

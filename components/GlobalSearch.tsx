@@ -74,6 +74,12 @@ export default function GlobalSearch({ canAddToProforma = false }: { canAddToPro
         value={q}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
+        onPressEnter={() => {
+          const term = q.trim();
+          if (term.length < 2) return;
+          setOpen(false);
+          router.push(`/search?q=${encodeURIComponent(term)}`);
+        }}
       />
       {open && q.trim().length >= 2 && (
         <div
@@ -123,6 +129,16 @@ export default function GlobalSearch({ canAddToProforma = false }: { canAddToPro
                   }
                 />
               ))}
+              <div
+                className="clickable"
+                onClick={() => go(`/search?q=${encodeURIComponent(q.trim())}`)}
+                style={{
+                  padding: '6px 8px', borderRadius: 8, marginTop: 2, textAlign: 'center',
+                  fontSize: 12, fontWeight: 600, color: '#2563eb',
+                }}
+              >
+                نمایش همهٔ نتایج «{q.trim()}» در یک صفحه ←
+              </div>
             </Section>
           )}
 

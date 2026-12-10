@@ -17,8 +17,11 @@ export async function GET() {
       units: all('SELECT id, name FROM units ORDER BY name'),
       product_groups: all('SELECT id, name, code FROM product_groups ORDER BY name'),
       subgroups: all(
-        `SELECT s.id, s.name, s.group_id, g.name AS group_name FROM product_subgroups s
-         LEFT JOIN product_groups g ON g.id = s.group_id ORDER BY s.name`
+        `SELECT s.id, s.name, s.group_id, s.parent_id, g.name AS group_name, par.name AS parent_name
+         FROM product_subgroups s
+         LEFT JOIN product_groups g ON g.id = s.group_id
+         LEFT JOIN product_subgroups par ON par.id = s.parent_id
+         ORDER BY s.name`
       ),
       products: all(
         `SELECT p.id, p.name, p.code, p.barcode, p.serial, p.description, p.unit_id, p.price,
