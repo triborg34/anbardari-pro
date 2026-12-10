@@ -31,14 +31,18 @@ function faDigits(s: string) {
 }
 
 function makeFmt(persianNumbers: boolean) {
+  // مبلغ دقیقاً همان مقدار ذخیره‌شده است؛ هیچ گرد کردنی انجام نمی‌شود.
+  // اعشار فقط اگر وجود داشته باشد نمایش داده می‌شود (بدون صفرهای اضافی).
   const money = (v: any) => {
-    const n = Number(v) || 0;
-    const s = Math.abs(n) >= 1 ? Math.round(n).toLocaleString('en-US') : (Math.round(n * 1000) / 1000).toString();
+    const n = Number(v);
+    const val = Number.isFinite(n) ? n : 0;
+    const s = val.toLocaleString('en-US', { maximumFractionDigits: 10, useGrouping: true });
     return persianNumbers ? faDigits(s) : s;
   };
   const qty = (v: any) => {
-    const n = Number(v) || 0;
-    const s = Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000);
+    const n = Number(v);
+    const val = Number.isFinite(n) ? n : 0;
+    const s = val.toLocaleString('en-US', { maximumFractionDigits: 10, useGrouping: false });
     return persianNumbers ? faDigits(s) : s;
   };
   const num = (v: any) => (persianNumbers ? faDigits(String(v ?? '')) : String(v ?? ''));
@@ -115,9 +119,20 @@ const CSS = (borderColor: string) => `
   .row-index { color: #64748b; }
   .terms td { background: #eef2fb; }
   .terms .lbl { background: #dbe4f5; font-weight: 700; white-space: nowrap; }
-  .grand-box {
-    background: #fff; color: #000; text-align: center;
-    border: 1.4px solid #0f172a;
+  /*
+   * جدول با border-collapse کار می‌کند؛ لبه‌های مشترک با سلول‌های مجاور
+   * بلعیده می‌شوند و border عادی روی یک سمت نازک می‌ماند.
+   * outline (با آفست منفی) روی borderها کشیده می‌شود و هر چهار طرف یکسان می‌شود.
+   */
+  /*
+   * جدول با border-collapse کار می‌کند و border خانهٔ مشترک با سلول مجاور
+   * روی یک سمت نازک بلعیده می‌شود. بنابراین قاب ضخیم را روی یک div داخلی
+   * می‌کشیم تا مستقل از جدول باشد و هر چهار طرف دقیقاً یکسان دیده شود.
+   */
+  .grand-box { background: #fff; padding: 0; }
+  .grand-inner {
+    border: 1.8px solid #0f172a; background: #fff; color: #000; text-align: center;
+    padding: 3px 4px; height: 100%; box-sizing: border-box;
   }
   .grand-box .grand-label { font-size: 9px; font-weight: 700; color: #000; }
   .grand-box .amount { font-size: 15px; font-weight: 800; color: #000; line-height: 1.5; }
@@ -299,7 +314,18 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
     <td class="l-col">&nbsp;</td>
   </tr></table>
 
-  <div class="bar">مشخصات فروشنده</div>
+  <div class="bar">مشخصات خریدار</div>
+  ${partyTable({
+    name: p.buyer_name || '',
+    phone: p.buyer_phone || '',
+    mobile: p.buyer_mobile || '',
+    nationalId: p.buyer_national_id || '',
+    address: p.buyer_address || '',
+    // خانهٔ خالی هم‌عرض لوگو، تا ستون‌های دو بلوک دقیقاً هم‌تراز باشند
+    logoSlot: 'spacer',
+  })}
+
+  <div class="bar" style="margin-top:2mm">مشخصات فروشنده</div>
   ${partyTable({
     name: p.seller_name || st.company_name || '',
     phone: p.seller_phone || st.company_phone || '',
@@ -308,17 +334,6 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
     address: p.seller_address || st.company_address || '',
     logo,
     logoSlot: 'logo',
-  })}
-
-  <div class="bar" style="margin-top:2mm">مشخصات خریدار</div>
-  ${partyTable({
-    name: p.buyer_name || '',
-    phone: p.buyer_phone || '',
-    mobile: p.buyer_mobile || '',
-    nationalId: p.buyer_national_id || '',
-    address: p.buyer_address || '',
-    // خانهٔ خالی هم‌عرض لوگو، تا ستون‌های خریدار و فروشنده دقیقاً هم‌تراز باشند
-    logoSlot: 'spacer',
   })}
 
   <div class="bar" style="margin-top:2mm">مشخصات کالا یا خدمات</div>
@@ -355,9 +370,11 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
       <td class="c" style="width:9%">${cash ? '☑' : '☐'} نقدی</td>
       <td class="c" style="width:9%">${cash ? '☐' : '☑'} غیرنقدی</td>
       <td class="words">جمع کل به حروف : <span class="amount">${esc(words)}</span></td>
-      <td class="grand-box" style="width:17%">
-        <div class="grand-label">جمع مبلغ کل پس از مالیات</div>
-        <div class="amount">${f.money(grand)} ${esc(currency)}</div>
+      <td class="grand-box" style="width:17%;padding:0;border:none">
+        <div class="grand-inner">
+          <div class="grand-label">جمع مبلغ کل پس از مالیات</div>
+          <div class="amount">${f.money(grand)} ${esc(currency)}</div>
+        </div>
       </td>
     </tr>
     ${

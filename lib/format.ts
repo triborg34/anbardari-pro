@@ -54,12 +54,14 @@ export function jalaliMonthRange(jy: number, jm: number): { from: string; to: st
 }
 
 export function num(v: any, digits = 2): string {
-  const n = Number(v || 0);
-  if (Number.isInteger(n)) return n.toLocaleString('en-US');
+  const raw = Number(v || 0);
+  // فقط نویز اعشار شناور حذف می‌شود؛ مقدار واقعی گرد نمی‌شود (۹۹۹۹۹.۵ → ۱۰۰۰۰۰ نمی‌شود)
+  const n = Number.isFinite(raw) ? Number(raw.toFixed(digits)) : 0;
   return n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 }
 
+/** مبلغ بدون گرد کردن به عدد صحیح؛ فقط تا ۶ رقم اعشار برای حذف نویز شناور */
 export function money(v: any, persianDigits = false): string {
-  const s = num(v, 0);
+  const s = num(v, 6);
   return persianDigits ? faNum(s) : s;
 }
