@@ -76,7 +76,10 @@ export default function SettingsPage() {
   function logoUpload(file: File) {
     const reader = new FileReader();
     reader.onload = () => {
-      form.setFieldValue('company_logo', String(reader.result || ''));
+      const dataUrl = String(reader.result || '');
+      form.setFieldValue('company_logo', dataUrl);
+      // پیش‌نمایش فوری، بدون نیاز به ذخیره
+      setSettings((prev) => ({ ...prev, company_logo: dataUrl }));
       msg.success('لوگو بارگذاری شد؛ برای ذخیره دکمه ذخیره تنظیمات را بزنید');
     };
     reader.readAsDataURL(file);
@@ -134,10 +137,13 @@ export default function SettingsPage() {
                       <Form.Item name="economic_code" label="شماره اقتصادی (در چاپ نمایش داده نمی‌شود)"><Input /></Form.Item>
                     </Col>
                     <Col xs={24} md={6}>
-                      <Form.Item name="company_logo" label="لوگو">
-                        <Upload beforeUpload={logoUpload} maxCount={1} accept="image/*" showUploadList={false}>
-                          <Button icon={<UploadOutlined />}>انتخاب تصویر لوگو</Button>
-                        </Upload>
+                      <div className="anb-muted" style={{ marginBottom: 4 }}>لوگو</div>
+                      <Upload beforeUpload={logoUpload} maxCount={1} accept="image/*" showUploadList={false}>
+                        <Button icon={<UploadOutlined />}>انتخاب تصویر لوگو</Button>
+                      </Upload>
+                      {/* مقدار لوگو در فرم نگه داشته می‌شود؛ Upload پراپ value را نمی‌پذیرد */}
+                      <Form.Item name="company_logo" noStyle hidden>
+                        <Input />
                       </Form.Item>
                     </Col>
                     <Col xs={24} md={6}>
