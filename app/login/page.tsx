@@ -46,7 +46,7 @@ export default function LoginPage() {
         padding: 20,
       }}
     >
-      <Card style={{ width: 400, boxShadow: '0 20px 60px rgba(15,23,42,.12)', borderRadius: 16 }} bordered={false}>
+      <Card style={{ width: 400, boxShadow: '0 20px 60px rgba(15,23,42,.12)', borderRadius: 16 }} variant="borderless">
         <div style={{ textAlign: 'center', marginBottom: 18 }}>
           <div
             style={{

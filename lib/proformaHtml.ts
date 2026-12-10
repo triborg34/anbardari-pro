@@ -91,12 +91,19 @@ const CSS = (borderColor: string) => `
   .doc-title { color: #0b6b35; font-size: 20px; font-weight: 700; letter-spacing: .2px; }
   .doc-sub { font-size: 11px; font-weight: 700; margin-top: 2px; }
   .logo-img { max-height: 17mm; max-width: 40mm; object-fit: contain; }
+  .logo-cell { width: 42mm; text-align: center; vertical-align: middle; background: #fff; }
+  .logo-cell .logo-img { max-height: 20mm; max-width: 38mm; }
+  .logo-cell-empty .logo-hint { color: #cbd5e1; font-size: 8.5px; }
+  .logo-cell-empty { background: #f8fafc; }
+  /* ستون خالی هم‌عرض لوگو؛ قاب شفاف تا محاسبهٔ عرض ستون‌ها عیناً مثل بلوک فروشنده باشد */
+  .logo-spacer { width: 42mm; border: 1px solid transparent !important; background: transparent; }
   .bar {
     background: #1f3f77; color: #fff; text-align: center; font-weight: 700; font-size: 10.5px;
     padding: 2.5px 0; border: 1px solid #16233c;
   }
-  .info .lbl { background: #dbe4f5; font-weight: 700; white-space: nowrap; width: 1%; }
-  .info td { height: 17px; }
+  .info { table-layout: fixed; }
+  .info .lbl { background: #dbe4f5; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info td { height: 17px; overflow: hidden; }
   .items th { background: #dbe4f5; font-weight: 700; font-size: 9.5px; line-height: 1.5; text-align: center; }
   .items td { height: 17px; font-size: 10px; }
   .items td.c { text-align: center; }
@@ -142,14 +149,58 @@ function emptyRows(count: number, min: number, cols: number) {
   return out;
 }
 
-function miniCell(label: string, value: string) {
-  return `<td class="lbl">${esc(label)}</td><td colspan="2">${value || '<span class="placeholder">—</span>'}</td>`;
-}
-
 /** نمایش مقدار خالی با خط تیره کم‌رنگ */
 function val(v: any) {
   const s = String(v ?? '').trim();
   return s ? esc(s) : '<span class="placeholder">—</span>';
+}
+
+/**
+ * جدول مشخصات یک طرف (خریدار یا فروشنده) — برای هر دو طرف دقیقاً یک شکل است.
+ * ساختار: سطر ۱: نام | تلفن | شناسه ملی   /   سطر ۲: شماره همراه | نشانی
+ * در صورت وجود لوگو، یک خانهٔ لوگو در ستون آخر با rowspan=2 قرار می‌گیرد.
+ */
+function partyTable(opts: {
+  name: string;
+  phone: string;
+  mobile: string;
+  nationalId: string;
+  address: string;
+  logo?: string;
+  /**
+   * خانهٔ ستون آخر (با rowspan=2):
+   *  'logo'  → تصویر لوگو (یا کادر خالی با راهنما اگر لوگو نباشد)
+   *  'spacer'→ خانهٔ بی‌قاب و شفاف، فقط برای هم‌تراز ماندن ستون‌ها با بلوک مقابل
+   */
+  logoSlot?: 'logo' | 'spacer';
+}) {
+  const logoCell =
+    opts.logoSlot === 'spacer'
+      ? `<td class="logo-spacer" rowspan="2"></td>`
+      : opts.logo
+        ? `<td class="logo-cell" rowspan="2"><img class="logo-img" src="${esc(opts.logo)}" alt="" /></td>`
+        : opts.logoSlot === 'logo'
+          ? `<td class="logo-cell logo-cell-empty" rowspan="2"><span class="logo-hint">لوگوی شرکت</span></td>`
+          : '';
+  // عرض ستون‌ها ثابت است تا بلوک خریدار و فروشنده دقیقاً یک شکل دربیایند
+  const cols = `<colgroup>
+      <col style="width:13%" /><col style="width:11%" /><col style="width:11%" />
+      <col style="width:7%" /><col style="width:10%" /><col style="width:10%" />
+      <col style="width:9%" /><col style="width:9%" /><col style="width:7%" />
+      <col style="width:13%" />
+    </colgroup>`;
+  return `<table class="info">${cols}
+    <tr>
+      <td class="lbl">نام شخص حقیقی / حقوقی :</td><td colspan="2">${val(opts.name)}</td>
+      <td class="lbl">تلفن :</td><td colspan="2">${val(opts.phone)}</td>
+      <td class="lbl">شناسه ملی :</td><td colspan="2">${val(opts.nationalId)}</td>
+      ${logoCell}
+    </tr>
+    <tr>
+      <td class="lbl">شماره همراه :</td><td colspan="2">${val(opts.mobile)}</td>
+      <td class="lbl">نشانی :</td><td colspan="5">${val(opts.address)}</td>
+    </tr>
+  </table>`;
 }
 
 export function renderProformaHtml(input: ProformaHtmlInput): string {
@@ -209,6 +260,13 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
     }
   })();
 
+  // ── پانویس: جایگزینی متغیرهای تاریخ ──
+  // در متن «پانویس پیش‌فاکتور» می‌توان از {valid_until} و {date} استفاده کرد.
+  const footerRaw = String(st.proforma_footer || '');
+  const footerText = footerRaw
+    .replace(/\{valid_until\}/g, validStr || '—')
+    .replace(/\{date\}/g, dateStr || '—');
+
   const stampImg = input.signature?.stamp
     ? `<img class="stamp" src="${esc(input.signature.stamp)}" alt="" />`
     : '';
@@ -238,37 +296,30 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
       <div class="doc-title">${esc(docTitle)}</div>
       <div class="doc-sub">شرکت ${esc(p.seller_name || st.company_name || '')}</div>
     </td>
-    <td class="l-col">${logo ? `<img class="logo-img" src="${esc(logo)}" alt="" />` : '&nbsp;'}</td>
+    <td class="l-col">&nbsp;</td>
   </tr></table>
 
-  <div class="bar">مشخصات خریدار</div>
-  <table class="info">
-    <tr>
-      ${miniCell('نام شخص حقیقی / حقوقی :', esc(p.buyer_name || ''))}
-      ${miniCell('شماره اقتصادی :', esc(p.buyer_economic_code || ''))}
-      ${miniCell('تلفن :', esc(p.buyer_phone || ''))}
-    </tr>
-    <tr>
-      ${miniCell('شماره همراه :', esc(p.buyer_mobile || ''))}
-      ${miniCell('شناسه ملی :', esc(p.buyer_national_id || ''))}
-      <td class="lbl">نشانی :</td>
-      <td colspan="2">${val(p.buyer_address || '')}</td>
-    </tr>
-  </table>
+  <div class="bar">مشخصات فروشنده</div>
+  ${partyTable({
+    name: p.seller_name || st.company_name || '',
+    phone: p.seller_phone || st.company_phone || '',
+    mobile: st.company_mobile || '',
+    nationalId: p.seller_national_id || st.national_id || '',
+    address: p.seller_address || st.company_address || '',
+    logo,
+    logoSlot: 'logo',
+  })}
 
-  <div class="bar" style="margin-top:2mm">مشخصات فروشنده</div>
-  <table class="info">
-    <tr>
-      ${miniCell('نام شخص حقیقی / حقوقی :', esc(p.seller_name || st.company_name || ''))}
-      ${miniCell('شماره اقتصادی :', esc(p.seller_economic_code || st.economic_code || ''))}
-      ${miniCell('تلفن :', esc(p.seller_phone || st.company_phone || ''))}
-    </tr>
-    <tr>
-      <td class="lbl">نشانی :</td>
-      <td colspan="5">${val(p.seller_address || st.company_address || '')}</td>
-      ${p.seller_national_id ? `<td class="lbl">شناسه ملی :</td><td colspan="2">${esc(p.seller_national_id)}</td>` : ''}
-    </tr>
-  </table>
+  <div class="bar" style="margin-top:2mm">مشخصات خریدار</div>
+  ${partyTable({
+    name: p.buyer_name || '',
+    phone: p.buyer_phone || '',
+    mobile: p.buyer_mobile || '',
+    nationalId: p.buyer_national_id || '',
+    address: p.buyer_address || '',
+    // خانهٔ خالی هم‌عرض لوگو، تا ستون‌های خریدار و فروشنده دقیقاً هم‌تراز باشند
+    logoSlot: 'spacer',
+  })}
 
   <div class="bar" style="margin-top:2mm">مشخصات کالا یا خدمات</div>
   <table class="items">
@@ -355,7 +406,7 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
     </tr>
   </table>
 
-  <div class="foot">${esc(st.proforma_footer || '')}</div>
+  <div class="foot">${esc(footerText)}</div>
 </div>
 ${input.autoPrint ? '<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},250);});</script>' : ''}
 </body>

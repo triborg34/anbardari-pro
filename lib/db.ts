@@ -22,6 +22,7 @@ const SCHEMA = fs.readFileSync(path.join(process.cwd(), 'lib', 'schema.sql'), 'u
 const DEFAULT_SETTINGS: Record<string, string> = {
   company_name: 'شرکت نمونه پارس',
   company_phone: '021-00000000',
+  company_mobile: '',
   company_address: 'تهران، خیابان آزادی، پلاک ۱',
   company_logo: '',
   seller_name: '',
@@ -69,7 +70,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   proforma_tax_rate: '9',
   proforma_payment_terms: 'نقدی',
   proforma_valid_days: '7',
-  proforma_footer: 'این پیش فاکتور تا تاریخ اعتبار و پس از تأیید خریدار قابل تبدیل به فاکتور رسمی است.',
+  proforma_footer: 'این فاکتور تا تاریخ {valid_until} معتبر است و پس از تأیید خریدار قابل تبدیل به فاکتور رسمی می‌باشد.',
   proforma_show_signatures: '1',
   proforma_currency: 'ریال',
   num_reset: 'year',
@@ -146,6 +147,13 @@ function migrate(db: Database.Database) {
   };
   addPf('buyer_mobile', 'buyer_mobile TEXT');
   addPf('has_discount', 'has_discount INTEGER NOT NULL DEFAULT 1');
+
+  // پانویس قدیمی که تاریخ اعتبار را نشان نمی‌داد → نسخهٔ دارای متغیر تاریخ
+  db.exec(
+    `UPDATE settings SET value = 'این فاکتور تا تاریخ {valid_until} معتبر است و پس از تأیید خریدار قابل تبدیل به فاکتور رسمی می‌باشد.'
+     WHERE key = 'proforma_footer'
+       AND value = 'این پیش فاکتور تا تاریخ اعتبار و پس از تأیید خریدار قابل تبدیل به فاکتور رسمی است.'`
+  );
 }
 
 let cached: Database.Database | null = null;

@@ -113,6 +113,9 @@ export default function SettingsPage() {
                       <Form.Item name="company_phone" label="تلفن"><Input /></Form.Item>
                     </Col>
                     <Col xs={24} md={6}>
+                      <Form.Item name="company_mobile" label="شماره همراه"><Input /></Form.Item>
+                    </Col>
+                    <Col xs={24} md={6}>
                       <Form.Item name="set_title" label="عنوان مجموعه"><Input /></Form.Item>
                     </Col>
                     <Col xs={24} md={12}>
@@ -128,7 +131,7 @@ export default function SettingsPage() {
                       <Form.Item name="national_id" label="شناسه ملی / شماره ثبت"><Input /></Form.Item>
                     </Col>
                     <Col xs={24} md={6}>
-                      <Form.Item name="economic_code" label="شماره اقتصادی"><Input /></Form.Item>
+                      <Form.Item name="economic_code" label="شماره اقتصادی (در چاپ نمایش داده نمی‌شود)"><Input /></Form.Item>
                     </Col>
                     <Col xs={24} md={6}>
                       <Form.Item name="company_logo" label="لوگو">
@@ -282,7 +285,13 @@ export default function SettingsPage() {
                       </Form.Item>
                     </Col>
                     <Col xs={24}>
-                      <Form.Item name="proforma_footer" label="پانویس پیش فاکتور"><Input.TextArea rows={2} /></Form.Item>
+                      <Form.Item
+                        name="proforma_footer"
+                        label="پانویس پیش فاکتور"
+                        extra="می‌توانید از {valid_until} (تاریخ اعتبار تا) و {date} (تاریخ صدور) استفاده کنید."
+                      >
+                        <Input.TextArea rows={2} placeholder="این فاکتور تا تاریخ {valid_until} معتبر است و …" />
+                      </Form.Item>
                     </Col>
                   </Row>
                   <Alert
