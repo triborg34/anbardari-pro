@@ -1,5 +1,8 @@
 'use client';
 
+// سازگاری antd v5 با React 19؛ باید پیش از هر استفاده‌ای از antd ایمپورت شود
+import '@ant-design/v5-patch-for-react-19';
+
 import React from 'react';
 import { ConfigProvider, App as AntApp } from 'antd';
 import faIR from 'antd/locale/fa_IR';
