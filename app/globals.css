@@ -315,3 +315,8 @@ body.paper-thermal @page {
 .ant-table-cell {
   white-space: nowrap;
 }
+
+/* زیرگروه‌های تودرتو: والدهایی که زیرگروه دارند */
+.anb-sg-parent {
+  font-weight: 600;
+}

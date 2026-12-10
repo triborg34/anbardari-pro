@@ -7,8 +7,9 @@ import {
   Tooltip, message,
 } from 'antd';
 import {
-  BarcodeOutlined, DeleteOutlined, EditOutlined, EyeOutlined, HolderOutlined, InfoCircleOutlined,
-  NodeExpandOutlined, NumberOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined,
+  BarcodeOutlined, DeleteOutlined, DownOutlined, EditOutlined, EyeOutlined, HolderOutlined,
+  InfoCircleOutlined, LeftOutlined, NodeCollapseOutlined, NodeExpandOutlined, NumberOutlined,
+  PlusOutlined, PrinterOutlined, ShoppingCartOutlined, SubnodeOutlined,
 } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
 import { invalidateLookups, useLookups } from '@/lib/lookupsClient';
@@ -202,6 +203,8 @@ export default function ProductsPage() {
   const [sgModal, setSgModal] = useState<{ open: boolean; row?: any; parent?: any }>({ open: false });
   /** نمایش کالاهای زیرگروه‌های تودرتو هم */
   const [deepProducts, setDeepProducts] = useState(true);
+  /** شناسه زیرگروه‌هایی که شاخهشان بسته است */
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [prodModal, setProdModal] = useState<{ open: boolean; row?: any }>({ open: false });
   /** انبارهایی که کالا همزمان با ثبت در آن‌ها تعریف می‌شود */
   const [whDraft, setWhDraft] = useState<Array<{ warehouse_id?: number; qty: number; min_qty: number; max_qty: number; location: string }>>([]);
@@ -238,6 +241,7 @@ export default function ProductsPage() {
 
   /**
    * درخت زیرگروه‌ها را به یک فهرست تخت با عمق تبدیل می‌کند تا در جدول با تورفتگی نمایش داده شود.
+   * زیرشاخه‌های والدِ بسته‌شده نمایش داده نمی‌شوند (باز/بسته کردن با فلش کنار نام).
    * اگر parent_id وجود نداشته باشد (داده‌های قدیمی) همه در سطح اول می‌مانند.
    */
   const subgroupTree = useMemo(() => {
@@ -247,18 +251,75 @@ export default function ProductsPage() {
       if (!byParent.has(key)) byParent.set(key, []);
       (byParent.get(key) as any[]).push(s);
     }
+    const ids = new Set(subgroups.map((s) => Number(s.id)));
+    // «یتیم» = زیرگروهی که والدش دیگر وجود ندارد؛ باید در سطح اول دیده شود
+    const isOrphan = (s: any) => s.parent_id != null && !ids.has(Number(s.parent_id));
+    for (const s of subgroups) if (isOrphan(s)) {
+      const key = '__root__';
+      if (!byParent.has(key)) byParent.set(key, []);
+      if (!(byParent.get(key) as any[]).some((x) => Number(x.id) === Number(s.id))) {
+        (byParent.get(key) as any[]).push(s);
+      }
+    }
+
     const out: any[] = [];
+    const seen = new Set<number>();     // نمایش‌داده‌شده
+    const hidden = new Set<number>();   // زیرشاخهٔ بسته‌شده (عمداً پنهان)
+    const markHidden = (key: string) => {
+      for (const k of byParent.get(key) || []) {
+        if (hidden.has(Number(k.id)) || seen.has(Number(k.id))) continue;
+        hidden.add(Number(k.id));
+        markHidden(String(k.id));
+      }
+    };
     const walk = (key: string, depth: number) => {
       for (const s of byParent.get(key) || []) {
-        out.push({ ...s, _depth: depth });
-        walk(String(s.id), depth + 1);
+        if (seen.has(Number(s.id))) continue; // محافظت از حلقه در دادهٔ خراب
+        seen.add(Number(s.id));
+        const kids = byParent.get(String(s.id)) || [];
+        const open = !collapsed.has(Number(s.id));
+        out.push({ ...s, _depth: depth, _childCount: kids.length, _open: open });
+        if (!kids.length) continue;
+        if (open) walk(String(s.id), depth + 1);
+        else markHidden(String(s.id)); // بچه‌های بسته‌شده نباید در انتها ظاهر شوند
       }
     };
     walk('__root__', 0);
-    // اگر به هر دلیلی چیزی از دست رفت (والد حذف‌شده)، آن‌ها را در انتها بیاور
-    for (const s of subgroups) if (!out.some((x) => x.id === s.id)) out.push({ ...s, _depth: 0 });
+    // فقط زیرگروه‌هایی که واقعاً دیده نشدند و پنهان هم نیستند (یعنی یتیم/حلقهٔ خراب)
+    for (const s of subgroups) {
+      const sId = Number(s.id);
+      if (!seen.has(sId) && !hidden.has(sId)) {
+        seen.add(sId);
+        out.push({ ...s, _depth: 0, _childCount: 0, _open: true });
+      }
+    }
     return out;
-  }, [subgroups]);
+  }, [subgroups, collapsed]);
+
+  /** باز/بسته کردن یک شاخه */
+  const toggleCollapsed = useCallback((id: number) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  /** همه والدها را ببند یا باز کن */
+  const setAllCollapsed = useCallback(
+    (close: boolean) => {
+      if (!close) return setCollapsed(new Set());
+      const parents = new Set<number>();
+      for (const s of subgroups) {
+        for (const c of subgroups) {
+          if (Number(c.parent_id) === Number(s.id)) parents.add(Number(s.id));
+        }
+      }
+      setCollapsed(parents);
+    },
+    [subgroups]
+  );
 
   async function saveGroup() {
     const v = await fGroup.validateFields();
@@ -528,20 +589,38 @@ export default function ProductsPage() {
           onEdit={(r) => { fSg.setFieldsValue({ name: r.name, parent_id: r.parent_id ?? undefined }); setSgModal({ open: true, row: r }); }}
           onDelete={(r) => del('product_subgroups', r, async () => { if (selSg?.id === r.id) setSelSg(null); await loadSubgroups(selGroup.id); })}
           extra={
-            <Tooltip title="افزودن زیرگروه به زیرگروه انتخاب‌شده">
-              <Button
-                size="small"
-                icon={<NodeExpandOutlined />}
-                disabled={!selSg}
-                onClick={() => {
-                  fSg.resetFields();
-                  fSg.setFieldValue('parent_id', selSg.id);
-                  setSgModal({ open: true, parent: selSg });
-                }}
-              >
-                زیرگروه داخلی
-              </Button>
-            </Tooltip>
+            <Space size={4}>
+              <Tooltip title="باز کردن همه شاخه‌ها">
+                <Button
+                  size="small"
+                  icon={<NodeExpandOutlined />}
+                  disabled={!subgroups.length}
+                  onClick={() => setAllCollapsed(false)}
+                />
+              </Tooltip>
+              <Tooltip title="بستن همه شاخه‌ها">
+                <Button
+                  size="small"
+                  icon={<NodeCollapseOutlined />}
+                  disabled={!subgroups.some((x: any) => x.child_count > 0)}
+                  onClick={() => setAllCollapsed(true)}
+                />
+              </Tooltip>
+              <Tooltip title="افزودن زیرگروه به زیرگروه انتخاب‌شده">
+                <Button
+                  size="small"
+                  icon={<SubnodeOutlined />}
+                  disabled={!selSg}
+                  onClick={() => {
+                    fSg.resetFields();
+                    fSg.setFieldValue('parent_id', selSg.id);
+                    setSgModal({ open: true, parent: selSg });
+                  }}
+                >
+                  زیرگروه داخلی
+                </Button>
+              </Tooltip>
+            </Space>
           }
           columns={[
             {
@@ -549,11 +628,31 @@ export default function ProductsPage() {
               dataIndex: 'name',
               render: (v: any, r: any) => (
                 <span
-                  style={{ paddingInlineStart: (r._depth || 0) * 16 }}
+                  style={{ paddingInlineStart: (r._depth || 0) * 18, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                   title={r.parent_name ? `داخل: ${r.parent_name}` : undefined}
                 >
-                  {(r._depth || 0) > 0 ? <span className="anb-muted">↳ </span> : null}
-                  {v}
+                  {r._childCount > 0 ? (
+                    <Tooltip title={r._open ? 'بستن زیرگروه‌های داخلی' : 'باز کردن زیرگروه‌های داخلی'}>
+                      <Button
+                        size="small"
+                        type="text"
+                        aria-label={r._open ? 'بستن' : 'باز کردن'}
+                        icon={r._open ? <DownOutlined /> : <LeftOutlined />}
+                        style={{ width: 20, height: 20, minWidth: 20, padding: 0, fontSize: 10 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleCollapsed(Number(r.id));
+                        }}
+                      />
+                    </Tooltip>
+                  ) : (
+                    <span style={{ width: 20, display: 'inline-block' }} />
+                  )}
+                  {(r._depth || 0) > 0 ? <span className="anb-muted">↳</span> : null}
+                  <span className={r._childCount > 0 ? 'anb-sg-parent' : undefined}>{v}</span>
+                  {r._childCount > 0 ? (
+                    <Tag style={{ marginInlineStart: 4, fontSize: 10, lineHeight: '16px' }}>{faNum(r._childCount)}</Tag>
+                  ) : null}
                 </span>
               ),
             },
