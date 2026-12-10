@@ -9,28 +9,51 @@ import { addToCart } from '@/lib/proformaCart';
 import { useCan } from '@/lib/perm';
 import { faNum, num } from '@/lib/format';
 
+/** فهرست زیرگروه‌ها با تورفتگی برای نمایش تودرتو در Select */
+function subgroupOptions(list: any[]): Array<{ value: number; label: string }> {
+  const byParent = new Map<string, any[]>();
+  for (const s of list) {
+    const key = s.parent_id == null ? '__root__' : String(s.parent_id);
+    if (!byParent.has(key)) byParent.set(key, []);
+    (byParent.get(key) as any[]).push(s);
+  }
+  const out: Array<{ value: number; label: string }> = [];
+  const seen = new Set<number>();
+  const walk = (key: string, depth: number) => {
+    for (const s of byParent.get(key) || []) {
+      if (seen.has(Number(s.id))) continue;
+      seen.add(Number(s.id));
+      out.push({ value: s.id, label: `${'—'.repeat(depth)} ${s.name}`.trim() });
+      walk(String(s.id), depth + 1);
+    }
+  };
+  walk('__root__', 0);
+  for (const s of list) if (!seen.has(Number(s.id))) out.push({ value: s.id, label: s.name });
+  return out;
+}
+
 export default function StockPage() {
   const lookups = useLookups();
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [warehouseId, setWarehouseId] = useState<number | undefined>();
-  const [groupId, setGroupId] = useState<number | undefined>();
-  const [subgroupId, setSubgroupId] = useState<number | undefined>();
+  /** 0 = همهٔ انبارها */
+  const [warehouseId, setWarehouseId] = useState<number>(0);
+  /** 0 = همهٔ گروه‌ها */
+  const [groupId, setGroupId] = useState<number>(0);
+  /** 0 = همهٔ زیرگروه‌ها */
+  const [subgroupId, setSubgroupId] = useState<number>(0);
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<any>(null);
   const [form] = Form.useForm();
   const [msg, ctx] = message.useMessage();
   const canProforma = useCan('proformas');
 
-  useEffect(() => {
-    if (!warehouseId && lookups.warehouses.length) setWarehouseId(lookups.warehouses[0].id);
-  }, [lookups.warehouses]);
-
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const sp = new URLSearchParams();
-      if (warehouseId) sp.set('warehouse_id', String(warehouseId));
+      // انبار صفر را هم صریح می‌فرستیم؛ نبودنش در API به «اولین انبار» تفسیر می‌شود
+      sp.set('warehouse_id', String(warehouseId || 0));
       if (groupId) sp.set('group_id', String(groupId));
       if (subgroupId) sp.set('subgroup_id', String(subgroupId));
       if (q) sp.set('q', q);
@@ -43,7 +66,7 @@ export default function StockPage() {
     }
   }, [warehouseId, groupId, subgroupId, q]);
 
-  useEffect(() => { if (warehouseId) load(); }, [load, warehouseId]);
+  useEffect(() => { load(); }, [load]);
 
   async function save() {
     const v = await form.validateFields();
@@ -113,16 +136,20 @@ export default function StockPage() {
       <Card size="small" className="anb-card" style={{ marginBottom: 12 }}>
         <Space wrap>
           <span className="anb-muted">انبار</span>
-          <Select style={{ width: 170 }} value={warehouseId} onChange={setWarehouseId} showSearch optionFilterProp="label"
-            options={lookups.warehouses.map((w: any) => ({ value: w.id, label: w.name }))} />
-          <Select allowClear placeholder="گروه" style={{ width: 150 }} value={groupId} onChange={(v) => { setGroupId(v); setSubgroupId(undefined); }}
-            options={lookups.product_groups.map((g: any) => ({ value: g.id, label: g.name }))} showSearch optionFilterProp="label" />
-          <Select allowClear placeholder="زیرگروه" style={{ width: 160 }} value={subgroupId} onChange={setSubgroupId}
-            options={lookups.subgroups.filter((s: any) => !groupId || s.group_id === groupId).map((s: any) => ({ value: s.id, label: s.name }))}
+          <Select style={{ width: 175 }} value={warehouseId} onChange={setWarehouseId} showSearch optionFilterProp="label"
+            options={[{ value: 0, label: 'همه انبارها' }, ...lookups.warehouses.map((w: any) => ({ value: w.id, label: w.name }))]} />
+          <Select style={{ width: 155 }} value={groupId} onChange={(v) => { setGroupId(v); setSubgroupId(0); }}
+            options={[{ value: 0, label: 'همه گروه‌ها' }, ...lookups.product_groups.map((g: any) => ({ value: g.id, label: g.name }))]}
+            showSearch optionFilterProp="label" />
+          <Select style={{ width: 175 }} value={subgroupId} onChange={setSubgroupId}
+            options={[
+              { value: 0, label: 'همه زیرگروه‌ها' },
+              ...subgroupOptions(lookups.subgroups.filter((s: any) => !groupId || s.group_id === groupId)),
+            ]}
             showSearch optionFilterProp="label" />
           <Input allowClear prefix={<SearchOutlined />} placeholder="جستجوی نام/شرح/کد/بارکد" style={{ width: 230 }} value={q}
             onChange={(e) => setQ(e.target.value)} onPressEnter={load} />
-          <Button icon={<ReloadOutlined />} onClick={() => { setGroupId(undefined); setSubgroupId(undefined); setQ(''); load(); }}>بازخوانی</Button>
+          <Button icon={<ReloadOutlined />} onClick={() => { setWarehouseId(0); setGroupId(0); setSubgroupId(0); setQ(''); }}>همه</Button>
           <Button icon={<FileExcelOutlined />} onClick={exportCsv}>Excel</Button>
           {canProforma ? (
             <Tooltip title="همه ردیف‌های این جدول به سبد پیش فاکتور">
@@ -142,6 +169,8 @@ export default function StockPage() {
         pagination={{ pageSize: 25, showTotal: (t) => `${t} ردیف` }}
         scroll={{ x: 'max-content' }}
         columns={[
+          // در حالت «همه انبارها» ستون انبار لازم است تا ردیف‌ها قابل تفکیک باشند
+          ...(warehouseId === 0 ? [{ title: 'انبار', dataIndex: 'warehouse_name', width: 130 }] : []),
           { title: 'گروه', dataIndex: 'group_name', width: 120 },
           { title: 'زیرگروه', dataIndex: 'subgroup_name', width: 120 },
           { title: 'کد', dataIndex: 'product_code', width: 90 },

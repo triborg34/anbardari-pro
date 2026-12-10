@@ -14,7 +14,13 @@ export function stockRows(f: StockFilters = {}) {
   const params: any[] = [];
   if (f.warehouse_id) { where.push('wi.warehouse_id = ?'); params.push(Number(f.warehouse_id)); }
   if (f.group_id) { where.push('pg.id = ?'); params.push(Number(f.group_id)); }
-  if (f.subgroup_id) { where.push('psg.id = ?'); params.push(Number(f.subgroup_id)); }
+  if (f.subgroup_id) {
+    // زیرگروه انتخاب‌شده + همه زیرگروه‌های تودرتوی آن
+    where.push(
+      'p.subgroup_id IN (WITH RECURSIVE tree(id) AS (SELECT ? UNION ALL SELECT s2.id FROM product_subgroups s2 JOIN tree t ON s2.parent_id = t.id) SELECT id FROM tree)'
+    );
+    params.push(Number(f.subgroup_id));
+  }
   if (f.product_id) { where.push('p.id = ?'); params.push(Number(f.product_id)); }
   if (f.q) {
     // جستجو در نام، کد، بارکد، سریال و شرح کالا (چند کلمه‌ای)

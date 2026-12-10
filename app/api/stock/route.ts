@@ -12,10 +12,16 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const f: any = {};
     sp.forEach((v, k) => (f[k] = v));
-    if (!f.warehouse_id) {
+    // warehouse_id = 0 یعنی «همهٔ انبارها» → فیلتر انبار اعمال نشود
+    const allWarehouses = String(f.warehouse_id) === '0' || String(f.warehouse_id) === 'all';
+    if (allWarehouses) delete f.warehouse_id;
+    if (!f.warehouse_id && !allWarehouses) {
       const first = all<any>('SELECT id FROM warehouses ORDER BY id LIMIT 1')[0];
       if (first) f.warehouse_id = first.id;
     }
+    // 0 در گروه/زیرگروه هم یعنی «همه»
+    if (String(f.group_id) === '0') delete f.group_id;
+    if (String(f.subgroup_id) === '0') delete f.subgroup_id;
     return ok({ rows: stockRows(f) });
   } catch (e: any) {
     return fail(e.message, e.status || 500);
