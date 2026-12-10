@@ -47,6 +47,7 @@ export default function ProformaEditorPage() {
   const [status, setStatus] = useState<string>('draft');
   const [signatureUserId, setSignatureUserId] = useState<number | undefined>();
   const [showSignature, setShowSignature] = useState(true);
+  const [hasDiscount, setHasDiscount] = useState(true);
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -69,6 +70,7 @@ export default function ProformaEditorPage() {
           setStatus(pf.status || 'draft');
           setSignatureUserId(pf.signature_user_id || undefined);
           setShowSignature(Number(pf.show_signature) !== 0);
+          setHasDiscount(Number(pf.has_discount ?? 1) !== 0);
           form.setFieldsValue({
             date: pf.date,
             valid_until: pf.valid_until,
@@ -77,6 +79,7 @@ export default function ProformaEditorPage() {
             buyer_economic_code: pf.buyer_economic_code,
             buyer_national_id: pf.buyer_national_id,
             buyer_phone: pf.buyer_phone,
+            buyer_mobile: pf.buyer_mobile,
             buyer_address: pf.buyer_address,
             seller_name: pf.seller_name,
             seller_economic_code: pf.seller_economic_code,
@@ -160,12 +163,12 @@ export default function ProformaEditorPage() {
     if (!personId) return;
     const p = (lookups.persons || []).find((x: any) => x.id === personId);
     if (!p) return;
-    const phone = [p.phone, p.mobile].map((x: any) => String(x || '').trim()).filter(Boolean);
     form.setFieldsValue({
       person_id: personId,
       buyer_name: p.name || '',
-      // اگر هم تلفن ثابت و هم موبایل داشت، هر دو در یک فیلد می‌آید
-      buyer_phone: phone.join(' — '),
+      buyer_phone: String(p.phone || '').trim(),
+      // شماره همراه جدا از تلفن ثابت، از پروندهٔ شخص خوانده می‌شود
+      buyer_mobile: String(p.mobile || '').trim(),
       buyer_address: p.address || '',
       buyer_economic_code: p.economic_code || '',
       buyer_national_id: p.national_id || '',
@@ -182,6 +185,7 @@ export default function ProformaEditorPage() {
       status,
       signature_user_id: signatureUserId,
       show_signature: showSignature ? 1 : 0,
+      has_discount: hasDiscount ? 1 : 0,
       items: items.map((it, i) => ({ ...it, sort_order: i })),
     };
     setSaving(true);
@@ -238,19 +242,18 @@ export default function ProformaEditorPage() {
   const itemColumns: any[] = [
     { title: '#', width: 34, render: (_: any, __: any, i: number) => faNum(i + 1) },
     {
-      title: 'شرح کالا / خدمات',
+      title: 'نام کالا / شرح',
       dataIndex: 'name',
       render: (v: any, r: any, i: number) => (
-        <>
-          <Input size="small" value={v} onChange={(e) => patchItem(i, { name: e.target.value })} placeholder="نام یا شرح کالا" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <Input size="small" value={v} onChange={(e) => patchItem(i, { name: e.target.value })} />
           <Input
             size="small"
-            style={{ marginTop: 2, fontSize: 11 }}
+            style={{ fontSize: 11 }}
             value={r.description || ''}
             onChange={(e) => patchItem(i, { description: e.target.value })}
-            placeholder="توضیح تکمیلی (اختیاری)"
           />
-        </>
+        </div>
       ),
     },
     {
@@ -285,14 +288,18 @@ export default function ProformaEditorPage() {
         <InputNumber size="small" {...moneyProps} value={v} onChange={(x) => patchItem(i, { price: Number(x) || 0 })} />
       ),
     },
-    {
-      title: 'تخفیف',
-      dataIndex: 'discount',
-      width: 105,
-      render: (v: any, _r: any, i: number) => (
-        <InputNumber size="small" {...moneyProps} value={v} onChange={(x) => patchItem(i, { discount: Number(x) || 0 })} />
-      ),
-    },
+    ...(hasDiscount
+      ? [
+          {
+            title: 'تخفیف',
+            dataIndex: 'discount',
+            width: 105,
+            render: (v: any, _r: any, i: number) => (
+              <InputNumber size="small" {...moneyProps} value={v} onChange={(x) => patchItem(i, { discount: Number(x) || 0 })} />
+            ),
+          },
+        ]
+      : []),
     {
       title: 'مالیات %',
       dataIndex: 'tax_rate',
@@ -374,8 +381,27 @@ export default function ProformaEditorPage() {
               />
               <div style={{ padding: 10 }}>
                 <Space wrap>
-                  <span className="anb-muted">تخفیف کل:</span>
-                  <InputNumber {...moneyProps} style={{ width: 130 }} value={discount} onChange={(v) => setDiscount(Number(v) || 0)} />
+                  <Space size={6}>
+                    <Switch
+                      size="small"
+                      checked={hasDiscount}
+                      onChange={(v) => {
+                        setHasDiscount(v);
+                        // با خاموش شدن تخفیف، تخفیف‌ها صفر می‌شوند تا جمع‌ها با چاپ هم‌خوان بماند
+                        if (!v) {
+                          setDiscount(0);
+                          setItems((prev) => prev.map((it) => ({ ...it, discount: 0 })));
+                        }
+                      }}
+                    />
+                    <span className="anb-muted">این فاکتور تخفیف دارد</span>
+                  </Space>
+                  {hasDiscount ? (
+                    <>
+                      <span className="anb-muted">تخفیف کل:</span>
+                      <InputNumber {...moneyProps} style={{ width: 130 }} value={discount} onChange={(v) => setDiscount(Number(v) || 0)} />
+                    </>
+                  ) : null}
                   <span className="anb-muted">نرخ مالیات و عوارض (%):</span>
                   <InputNumber min={0} max={100} style={{ width: 90 }} value={taxRate} onChange={(v) => setTaxRate(Number(v) || 0)} />
                   <Button size="small" onClick={() => setItems((prev) => prev.map((it) => ({ ...it, tax_rate: taxRate })))}>
@@ -385,7 +411,9 @@ export default function ProformaEditorPage() {
                 <Divider style={{ margin: '10px 0' }} />
                 <Row gutter={[8, 4]}>
                   <Col xs={12} md={6}>جمع کل: <b>{faNum(money(totals.subtotal))}</b></Col>
-                  <Col xs={12} md={6}>تخفیف: <b>{faNum(money(totals.totalDiscount))}</b></Col>
+                  {hasDiscount ? (
+                    <Col xs={12} md={6}>تخفیف: <b>{faNum(money(totals.totalDiscount))}</b></Col>
+                  ) : null}
                   <Col xs={12} md={5}>مالیات: <b>{faNum(money(totals.tax))}</b></Col>
                   <Col xs={12} md={7}>قابل پرداخت: <b style={{ color: '#1f3f77' }}>{faNum(money(totals.grandTotal))} ریال</b></Col>
                 </Row>
@@ -430,6 +458,7 @@ export default function ProformaEditorPage() {
               <Form.Item name="buyer_name" label="نام شخص حقیقی / حقوقی"><Input /></Form.Item>
               <Row gutter={8}>
                 <Col span={12}><Form.Item name="buyer_phone" label="تلفن"><Input /></Form.Item></Col>
+                <Col span={12}><Form.Item name="buyer_mobile" label="شماره همراه"><Input /></Form.Item></Col>
                 <Col span={12}><Form.Item name="buyer_economic_code" label="شماره اقتصادی"><Input /></Form.Item></Col>
                 <Col span={12}><Form.Item name="buyer_national_id" label="شناسه ملی"><Input /></Form.Item></Col>
                 <Col span={12}><Form.Item name="payment_terms" label="شرایط پرداخت"><Input placeholder="نقدی / غیرنقدی / چک ۳۰ روزه" /></Form.Item></Col>

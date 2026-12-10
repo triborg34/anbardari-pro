@@ -137,6 +137,15 @@ function migrate(db: Database.Database) {
   // ترتیب اولیه برای داده‌های قبلی (بر اساس شناسه)
   db.exec('UPDATE products SET sort_order = id WHERE sort_order = 0');
   if (missing.length) console.log('[db] migrated products columns:', missing.join(', '));
+
+  // ── پیش فاکتور: شماره همراه خریدار + گزینه «تخفیف دارد» ──
+  const pfCols = (db.prepare('PRAGMA table_info(proformas)').all() as any[]).map((c) => String(c.name));
+  const addPf = (name: string, ddl: string) => {
+    if (pfCols.includes(name)) return;
+    db.exec(`ALTER TABLE proformas ADD COLUMN ${ddl}`);
+  };
+  addPf('buyer_mobile', 'buyer_mobile TEXT');
+  addPf('has_discount', 'has_discount INTEGER NOT NULL DEFAULT 1');
 }
 
 let cached: Database.Database | null = null;

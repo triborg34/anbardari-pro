@@ -20,6 +20,7 @@ export type ProformaHeader = {
   buyer_economic_code?: string;
   buyer_national_id?: string;
   buyer_phone?: string;
+  buyer_mobile?: string;
   buyer_address?: string;
   seller_name?: string;
   seller_economic_code?: string;
@@ -33,6 +34,7 @@ export type ProformaHeader = {
   status?: ProformaStatus;
   signature_user_id?: number | null;
   show_signature?: number;
+  has_discount?: number;
 };
 
 export function roundDigits(): number {
@@ -152,6 +154,7 @@ export function saveProforma(input: SaveProformaInput, user: { id: number; usern
       input.buyer_economic_code ?? '',
       input.buyer_national_id ?? '',
       input.buyer_phone ?? '',
+      input.buyer_mobile ?? '',
       input.buyer_address ?? '',
       input.seller_name ?? st.company_name ?? '',
       input.seller_economic_code ?? st.economic_code ?? '',
@@ -165,14 +168,15 @@ export function saveProforma(input: SaveProformaInput, user: { id: number; usern
       input.status && PROFORMA_STATUS[input.status as ProformaStatus] ? input.status : 'draft',
       input.signature_user_id ?? user.id,
       input.show_signature === undefined ? 1 : Number(input.show_signature) ? 1 : 0,
+      input.has_discount === undefined ? 1 : Number(input.has_discount) ? 1 : 0,
     ];
 
     if (id) {
       run(
         `UPDATE proformas SET person_id=?, buyer_name=?, buyer_economic_code=?, buyer_national_id=?,
-           buyer_phone=?, buyer_address=?, seller_name=?, seller_economic_code=?, seller_national_id=?,
+           buyer_phone=?, buyer_mobile=?, buyer_address=?, seller_name=?, seller_economic_code=?, seller_national_id=?,
            seller_phone=?, seller_address=?, discount=?, tax_rate=?, payment_terms=?, note=?, status=?,
-           signature_user_id=?, show_signature=?, date=?, valid_until=?, updated_at=?
+           signature_user_id=?, show_signature=?, has_discount=?, date=?, valid_until=?, updated_at=?
          WHERE id=?`,
         ...values,
         input.date,
@@ -185,9 +189,9 @@ export function saveProforma(input: SaveProformaInput, user: { id: number; usern
       const number = (input.number || '').trim() || nextProformaNumber(input.date);
       const res = run(
         `INSERT INTO proformas (person_id, buyer_name, buyer_economic_code, buyer_national_id,
-           buyer_phone, buyer_address, seller_name, seller_economic_code, seller_national_id,
+           buyer_phone, buyer_mobile, buyer_address, seller_name, seller_economic_code, seller_national_id,
            seller_phone, seller_address, discount, tax_rate, payment_terms, note, status,
-           signature_user_id, show_signature, date, valid_until, number, user_id, created_at, updated_at)
+           signature_user_id, show_signature, has_discount, date, valid_until, number, user_id, created_at, updated_at)
          VALUES (${Array(values.length).fill('?').join(',')}, ?, ?, ?, ?, ?, ?)`,
         ...values,
         input.date,

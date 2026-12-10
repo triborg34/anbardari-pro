@@ -26,41 +26,46 @@ function xlsxBuffer(pf: any, st: Record<string, string>, user: any): Buffer {
   aoa.push([]);
   aoa.push(['مشخصات خریدار']);
   aoa.push(['نام شخص حقیقی / حقوقی', pf.buyer_name || '', 'شماره اقتصادی', pf.buyer_economic_code || '', 'شناسه ملی', pf.buyer_national_id || '']);
-  aoa.push(['تلفن', pf.buyer_phone || '', 'نشانی', pf.buyer_address || '', '', '']);
+  aoa.push(['تلفن', pf.buyer_phone || '', 'شماره همراه', pf.buyer_mobile || '', 'نشانی', pf.buyer_address || '']);
   aoa.push([]);
   aoa.push(['مشخصات فروشنده']);
   aoa.push(['نام شخص حقیقی / حقوقی', pf.seller_name || st.company_name || '', 'شماره اقتصادی', pf.seller_economic_code || st.economic_code || '', 'شناسه ملی', pf.seller_national_id || st.national_id || '']);
   aoa.push(['تلفن', pf.seller_phone || st.company_phone || '', 'نشانی', pf.seller_address || st.company_address || '', '', '']);
   aoa.push([]);
 
-  aoa.push([
-    'ردیف', 'کد کالا', 'شرح کالا یا خدمات', `مقدار`, `واحد`,
-    `مبلغ واحد (${cur})`, `مبلغ کل (${cur})`, `تخفیف (${cur})`,
-    `مبلغ پس از تخفیف (${cur})`, `مالیات و عوارض (${cur})`,
-  ]);
+  const hasDiscount = String(pf.has_discount ?? '1') !== '0';
+  const head = ['ردیف', 'نام کالا', 'شرح کالا یا خدمات', 'مقدار', 'واحد', `مبلغ واحد (${cur})`];
+  if (hasDiscount) head.push(`تخفیف (${cur})`);
+  head.push(`مبلغ کل (${cur})`, `مبلغ کل پس از مالیات ارزش افزوده (${cur})`);
+  aoa.push(head);
 
   (pf.items || []).forEach((it: any, i: number) => {
     const line = (Number(it.qty) || 0) * (Number(it.price) || 0);
     const disc = Number(it.discount) || 0;
     const after = line - disc;
     const tax = (after * (Number(it.tax_rate) || 0)) / 100;
-    aoa.push([
+    const row: any[] = [
       i + 1,
-      it.code || '',
-      [it.name, it.description].filter(Boolean).join(' — '),
+      it.name || '',
+      it.description || '',
       Number(it.qty) || 0,
       it.unit_name || '',
       Number(it.price) || 0,
-      line,
-      disc,
-      after,
-      tax,
-    ]);
+    ];
+    if (hasDiscount) row.push(disc);
+    row.push(after, after + tax);
+    aoa.push(row);
   });
 
   aoa.push([]);
-  aoa.push(['جمع کل پیش فاکتور', '', '', t.totalQty ?? '', '', '', t.subtotal ?? 0, t.totalDiscount ?? 0, t.taxable ?? 0, t.tax ?? 0]);
-  aoa.push(['جمع مبلغ کل با مالیات', '', '', '', '', '', '', '', '', t.grandTotal ?? 0]);
+  const totalRow: any[] = ['جمع کل پیش فاکتور', '', '', t.totalQty ?? '', '', '' ];
+  if (hasDiscount) totalRow.push(t.totalDiscount ?? 0);
+  totalRow.push(t.taxable ?? 0, t.grandTotal ?? 0);
+  aoa.push(totalRow);
+  const grandRow: any[] = ['جمع مبلغ کل پس از مالیات', '', '', '', '', ''];
+  if (hasDiscount) grandRow.push('');
+  grandRow.push('', t.grandTotal ?? 0);
+  aoa.push(grandRow);
   aoa.push(['به حروف', numberToWordsFa(Math.round(Number(t.grandTotal) || 0), 'rial')]);
   if (pf.note) aoa.push(['توضیحات', pf.note]);
   aoa.push(['مهر و امضای خریدار', '', '', 'مهر و امضای فروشنده خدمات', user?.full_name || '', user?.title || '']);
@@ -68,8 +73,8 @@ function xlsxBuffer(pf: any, st: Record<string, string>, user: any): Buffer {
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [
-    { wch: 6 }, { wch: 13 }, { wch: 40 }, { wch: 8 }, { wch: 8 },
-    { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 18 }, { wch: 18 },
+    { wch: 6 }, { wch: 24 }, { wch: 34 }, { wch: 8 }, { wch: 8 },
+    { wch: 16 }, { wch: 14 }, { wch: 18 }, { wch: 26 },
   ];
   const wb = XLSX.utils.book_new();
   (wb as any).Workbook = { Views: [{ RTL: true }] };

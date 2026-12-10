@@ -108,8 +108,14 @@ const CSS = (borderColor: string) => `
   .row-index { color: #64748b; }
   .terms td { background: #eef2fb; }
   .terms .lbl { background: #dbe4f5; font-weight: 700; white-space: nowrap; }
-  .grand-box { background: #1f3f77; color: #fff; text-align: center; font-weight: 700; }
-  .words { font-size: 9.5px; }
+  .grand-box {
+    background: #fff; color: #000; text-align: center;
+    border: 1.4px solid #0f172a;
+  }
+  .grand-box .grand-label { font-size: 9px; font-weight: 700; color: #000; }
+  .grand-box .amount { font-size: 15px; font-weight: 800; color: #000; line-height: 1.5; }
+  .words { font-size: 9px; color: #000; line-height: 1.6; }
+  .words .amount { font-size: 12.5px; font-weight: 800; color: #000; }
   .sign { margin-top: 3mm; }
   .sign td { height: 30mm; vertical-align: top; font-size: 9.5px; color: #334155; }
   .sign .sign-label { font-weight: 700; color: #0f172a; }
@@ -140,6 +146,12 @@ function miniCell(label: string, value: string) {
   return `<td class="lbl">${esc(label)}</td><td colspan="2">${value || '<span class="placeholder">—</span>'}</td>`;
 }
 
+/** نمایش مقدار خالی با خط تیره کم‌رنگ */
+function val(v: any) {
+  const s = String(v ?? '').trim();
+  return s ? esc(s) : '<span class="placeholder">—</span>';
+}
+
 export function renderProformaHtml(input: ProformaHtmlInput): string {
   const p = input.proforma || {};
   const st = input.settings || {};
@@ -156,6 +168,9 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
   const cash = /نقد/.test(terms);
   const logo = st.company_logo || '';
   const showSign = String(p.show_signature ?? st.proforma_show_signatures ?? '1') !== '0';
+  // آیا این فاکتور تخفیف دارد؟ اگر خیر، ستون تخفیف در چاپ ساخته نمی‌شود
+  const hasDiscount = String(p.has_discount ?? '1') !== '0';
+  const colCount = hasDiscount ? 9 : 8;
 
   const rows = items
     .map((it, i) => {
@@ -164,25 +179,28 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
       const rate = Number(it.tax_rate) || 0;
       const after = line - disc;
       const tax = (after * rate) / 100;
+      const final = after + tax;
+      // ستون «مبلغ کل» = مبلغ پس از تخفیف (قبل از مالیات) و ستون آخر = پس از مالیات
       return `<tr>
         <td class="c row-index">${f.num(i + 1)}</td>
-        <td class="c">${esc(it.code || '')}</td>
-        <td class="desc">${esc(it.name)}
-          ${it.description ? `<div class="sub-desc">${esc(it.description)}</div>` : ''}</td>
+        <td class="desc">${esc(it.name)}</td>
+        <td class="desc">${esc(it.description || '')}</td>
         <td class="c">${f.qty(it.qty)}</td>
         <td class="c">${esc(it.unit_name || '')}</td>
         <td class="m">${f.money(it.price)}</td>
-        <td class="m">${f.money(line)}</td>
-        <td class="m">${disc ? f.money(disc) : ''}</td>
+        ${hasDiscount ? `<td class="m">${disc ? f.money(disc) : ''}</td>` : ''}
         <td class="m">${f.money(after)}</td>
-        <td class="m">${tax ? f.money(tax) : ''}</td>
+        <td class="m">${f.money(final)}</td>
       </tr>`;
     })
     .join('');
 
   const itemsDiscount = Number(totals.itemsDiscount) || 0;
-  const totalDiscount = (Number(totals.totalDiscount) || 0) - 0;
+  const headerDiscount = Number(totals.headerDiscount) || 0;
+  const totalDiscount = Number(totals.totalDiscount) || 0;
   const grand = Number(totals.grandTotal) || 0;
+  const taxable = Number(totals.taxable) || 0;
+  const taxTotal = Number(totals.tax) || 0;
   const words = (() => {
     try {
       return numberToWordsFa(Math.round(grand), 'rial');
@@ -231,9 +249,10 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
       ${miniCell('تلفن :', esc(p.buyer_phone || ''))}
     </tr>
     <tr>
+      ${miniCell('شماره همراه :', esc(p.buyer_mobile || ''))}
+      ${miniCell('شناسه ملی :', esc(p.buyer_national_id || ''))}
       <td class="lbl">نشانی :</td>
-      <td colspan="5">${esc(p.buyer_address || '') || '<span class="placeholder">—</span>'}</td>
-      ${p.buyer_national_id ? `<td class="lbl">شناسه ملی :</td><td colspan="2">${esc(p.buyer_national_id)}</td>` : ''}
+      <td colspan="2">${val(p.buyer_address || '')}</td>
     </tr>
   </table>
 
@@ -246,7 +265,7 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
     </tr>
     <tr>
       <td class="lbl">نشانی :</td>
-      <td colspan="5">${esc(p.seller_address || st.company_address || '') || '<span class="placeholder">—</span>'}</td>
+      <td colspan="5">${val(p.seller_address || st.company_address || '')}</td>
       ${p.seller_national_id ? `<td class="lbl">شناسه ملی :</td><td colspan="2">${esc(p.seller_national_id)}</td>` : ''}
     </tr>
   </table>
@@ -255,27 +274,25 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
   <table class="items">
     <thead><tr>
       <th style="width:5%">ردیف</th>
-      <th style="width:9%">کد کالا</th>
+      <th style="width:22%">نام کالا</th>
       <th>شرح کالا یا خدمات</th>
       <th style="width:7%">مقدار</th>
       <th style="width:7%">واحد</th>
       <th style="width:12%">مبلغ واحد (${esc(currency)})</th>
+      ${hasDiscount ? `<th style="width:10%">مبلغ تخفیف (${esc(currency)})</th>` : ''}
       <th style="width:12%">مبلغ کل (${esc(currency)})</th>
-      <th style="width:10%">مبلغ تخفیف (${esc(currency)})</th>
-      <th style="width:12%">مبلغ کل پس از تخفیف (${esc(currency)})</th>
-      <th style="width:11%">جمع مالیات و عوارض (${esc(currency)})</th>
+      <th style="width:13%">مبلغ کل پس از مالیات ارزش افزوده (${esc(currency)})</th>
     </tr></thead>
-    <tbody>${rows}${emptyRows(items.length, 6, 10)}</tbody>
+    <tbody>${rows}${emptyRows(items.length, 6, colCount)}</tbody>
     <tfoot>
       <tr>
         <td colspan="3" style="text-align:center">جمع کل پیش فاکتور</td>
         <td class="c">${f.qty(totals.totalQty ?? items.reduce((s, i) => s + (Number(i.qty) || 0), 0))}</td>
         <td></td>
         <td></td>
-        <td class="m">${f.money(totals.subtotal)}</td>
-        <td class="m">${totalDiscount ? f.money(totalDiscount) : ''}</td>
-        <td class="m">${f.money(totals.taxable)}</td>
-        <td class="m">${f.money(totals.tax)}</td>
+        ${hasDiscount ? `<td class="m">${totalDiscount ? f.money(totalDiscount) : ''}</td>` : ''}
+        <td class="m">${f.money(taxable)}</td>
+        <td class="m">${f.money(grand)}</td>
       </tr>
     </tfoot>
   </table>
@@ -283,18 +300,38 @@ export function renderProformaHtml(input: ProformaHtmlInput): string {
   <table class="terms" style="margin-top:2mm">
     <tr>
       <td class="lbl" style="width:16%">شرایط و نحوه فروش :</td>
-      <td style="width:26%">${esc(terms)}</td>
+      <td style="width:24%">${esc(terms)}</td>
       <td class="c" style="width:9%">${cash ? '☑' : '☐'} نقدی</td>
       <td class="c" style="width:9%">${cash ? '☐' : '☑'} غیرنقدی</td>
-      <td class="words">به حروف: ${esc(words)}</td>
-      <td class="grand-box" style="width:16%">جمع مبلغ کل با مالیات<br>${f.money(grand)} ${esc(currency)}</td>
+      <td class="words">جمع کل به حروف : <span class="amount">${esc(words)}</span></td>
+      <td class="grand-box" style="width:17%">
+        <div class="grand-label">جمع مبلغ کل پس از مالیات</div>
+        <div class="amount">${f.money(grand)} ${esc(currency)}</div>
+      </td>
+    </tr>
+    ${
+      hasDiscount
+        ? `<tr>
+      <td class="lbl">تخفیف کل :</td>
+      <td class="m">${f.money(headerDiscount)}</td>
+      <td class="lbl">تخفیف ردیف‌ها :</td>
+      <td class="m">${f.money(itemsDiscount)}</td>
+      <td class="lbl">جمع تخفیف :</td>
+      <td class="m" style="text-align:center"><b>${f.money(totalDiscount)} ${esc(currency)}</b></td>
     </tr>
     <tr>
-      <td class="lbl">تخفیف کل :</td>
-      <td class="m">${f.money(totals.headerDiscount)}</td>
-      <td colspan="2" class="c">${itemsDiscount ? `تخفیف ردیف‌ها: ${f.money(itemsDiscount)}` : ''}</td>
-      <td colspan="2" style="text-align:center">مبلغ قابل پرداخت : <b>${f.money(grand)} ${esc(currency)}</b></td>
-    </tr>
+      <td class="lbl">مبلغ مشمول مالیات :</td>
+      <td class="m" colspan="2">${f.money(taxable)} ${esc(currency)}</td>
+      <td class="lbl">جمع مالیات و عوارض :</td>
+      <td class="m" colspan="2">${f.money(taxTotal)} ${esc(currency)}</td>
+    </tr>`
+        : `<tr>
+      <td class="lbl">مبلغ مشمول مالیات :</td>
+      <td class="m" colspan="2">${f.money(taxable)} ${esc(currency)}</td>
+      <td class="lbl">جمع مالیات و عوارض :</td>
+      <td class="m" colspan="2">${f.money(taxTotal)} ${esc(currency)}</td>
+    </tr>`
+    }
     ${
       p.note
         ? `<tr><td class="lbl">توضیحات :</td><td colspan="5">${esc(p.note)}</td></tr>`

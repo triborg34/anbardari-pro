@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS proformas (
   number TEXT, date TEXT NOT NULL, valid_until TEXT,
   person_id INTEGER,
   buyer_name TEXT, buyer_economic_code TEXT, buyer_national_id TEXT,
-  buyer_phone TEXT, buyer_address TEXT,
+  buyer_phone TEXT, buyer_mobile TEXT, buyer_address TEXT,
   seller_name TEXT, seller_economic_code TEXT, seller_national_id TEXT,
   seller_phone TEXT, seller_address TEXT,
   discount REAL NOT NULL DEFAULT 0,      -- تخفیف کل (مبلغ)
@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS proformas (
   status TEXT NOT NULL DEFAULT 'draft',  -- draft | sent | accepted | rejected | invoiced
   signature_user_id INTEGER,             -- کاربری که مهر و امضایش چاپ می‌شود
   show_signature INTEGER NOT NULL DEFAULT 1,
+  has_discount INTEGER NOT NULL DEFAULT 1, -- ستون تخفیف در چاپ نمایش داده شود؟
   user_id INTEGER, created_at TEXT NOT NULL, updated_at TEXT
 );
 CREATE TABLE IF NOT EXISTS proforma_items (
