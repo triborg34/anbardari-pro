@@ -7,9 +7,9 @@ import {
   Tooltip, message,
 } from 'antd';
 import {
-  BarcodeOutlined, DeleteOutlined, EditOutlined, EyeOutlined, HolderOutlined,
-  InfoCircleOutlined, NumberOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined,
-  SubnodeOutlined, ClearOutlined,
+  BarcodeOutlined, DeleteOutlined, DownOutlined, EditOutlined, EyeOutlined, HolderOutlined,
+  InfoCircleOutlined, LeftOutlined, NodeCollapseOutlined, NodeExpandOutlined, NumberOutlined,
+  PlusOutlined, PrinterOutlined, ShoppingCartOutlined, SubnodeOutlined,
 } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
 import { invalidateLookups, useLookups } from '@/lib/lookupsClient';
@@ -184,54 +184,13 @@ function Panel({
   );
 }
 
-/**
- * زیرگروه‌ها را بر اساس والد گروه‌بندی می‌کند.
- * زیرگروهی که والدش در این فهرست نیست (دادهٔ قدیمی/یتیم) در سطح اول می‌آید.
- */
-function groupSubsByParent(subs: any[]) {
-  const ids = new Set(subs.map((s) => Number(s.id)));
-  const map = new Map<string, any[]>();
-  for (const s of subs) {
-    const key = s.parent_id == null || !ids.has(Number(s.parent_id)) ? '__root__' : String(s.parent_id);
-    if (!map.has(key)) map.set(key, []);
-    (map.get(key) as any[]).push(s);
-  }
-  return map;
-}
-
-/** فهرست تخت با عمق (برای نمایش در کشویی انتخاب والد) */
-function flattenSubs(subs: any[]) {
-  const map = groupSubsByParent(subs);
-  const out: any[] = [];
-  const seen = new Set<number>();
-  const walk = (key: string, depth: number) => {
-    for (const s of map.get(key) || []) {
-      if (seen.has(Number(s.id))) continue; // محافظت از حلقه در دادهٔ خراب
-      seen.add(Number(s.id));
-      out.push({ ...s, _depth: depth });
-      walk(String(s.id), depth + 1);
-    }
-  };
-  walk('__root__', 0);
-  for (const s of subs) if (!seen.has(Number(s.id))) out.push({ ...s, _depth: 0 });
-  return out;
-}
-
 export default function ProductsPage() {
   const router = useRouter();
   const [groups, setGroups] = useState<any[]>([]);
   const [subgroups, setSubgroups] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [selGroup, setSelGroup] = useState<any>(null);
-  /**
-   * مسیر انتخاب زیرگروه‌ها (آبشاری).
-   * با انتخاب زیرگروهی که خودش زیرگروه دارد، ستون بعدی خودکار باز می‌شود؛
-   * زیرگروهی که آخر انتخاب شده، کالاهایش در پنل کالاها نمایش داده می‌شود.
-   */
-  const [sgPath, setSgPath] = useState<any[]>([]);
-  const selSg = sgPath.length ? sgPath[sgPath.length - 1] : null;
-  /** ترتیب نمایش کالاها همیشه ترتیب دستی (Drag & Drop) است */
-  const sortMode = 'manual' as const;
+  const [selSg, setSelSg] = useState<any>(null);
   const [selProd, setSelProd] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [msg, ctx] = message.useMessage();
@@ -244,6 +203,8 @@ export default function ProductsPage() {
   const [sgModal, setSgModal] = useState<{ open: boolean; row?: any; parent?: any }>({ open: false });
   /** نمایش کالاهای زیرگروه‌های تودرتو هم */
   const [deepProducts, setDeepProducts] = useState(true);
+  /** شناسه زیرگروه‌هایی که شاخهشان بسته است */
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [prodModal, setProdModal] = useState<{ open: boolean; row?: any }>({ open: false });
   /** انبارهایی که کالا همزمان با ثبت در آن‌ها تعریف می‌شود */
   const [whDraft, setWhDraft] = useState<Array<{ warehouse_id?: number; qty: number; min_qty: number; max_qty: number; location: string }>>([]);
@@ -266,69 +227,99 @@ export default function ProductsPage() {
     setSubgroups(d.rows);
   }, []);
 
-  const loadProducts = useCallback(async (sid?: number, deep = false, sort: 'code' | 'manual' = 'code') => {
+  const loadProducts = useCallback(async (sid?: number, deep = false) => {
     if (!sid) return setProducts([]);
     const d = await apiGet<{ rows: any[] }>(
-      `/api/data/products?subgroup_id=${sid}${deep ? '&include_children=1' : ''}&sort=${sort}`
+      `/api/data/products?subgroup_id=${sid}${deep ? '&include_children=1' : ''}`
     );
     setProducts(d.rows);
   }, []);
 
   useEffect(() => { loadGroups(); }, [loadGroups]);
-  // انتخاب گروه: مسیر زیرگروه‌ها و کالاها پاک می‌شود
-  useEffect(() => {
-    loadSubgroups(selGroup?.id);
-    setSgPath([]);
-    setProducts([]);
-  }, [selGroup?.id, loadSubgroups]);
-  useEffect(() => {
-    loadProducts(selSg?.id, deepProducts, sortMode);
-    setSelProd(null);
-  }, [selSg?.id, deepProducts, sortMode, loadProducts]);
+  useEffect(() => { loadSubgroups(selGroup?.id); setSelSg(null); setProducts([]); }, [selGroup?.id, loadSubgroups]);
+  useEffect(() => { loadProducts(selSg?.id, deepProducts); setSelProd(null); }, [selSg?.id, deepProducts, loadProducts]);
 
   /**
-   * ستون‌های آبشاری زیرگروه‌ها.
-   * ستون اول: زیرگروه‌های سطح اول گروه؛ هر ستون بعدی: فرزندانِ ردیفِ انتخاب‌شده در ستون قبلی.
-   * فقط وقتی ستون جدید باز می‌شود که زیرگروه انتخاب‌شده خودش زیرگروه داشته باشد.
+   * درخت زیرگروه‌ها را به یک فهرست تخت با عمق تبدیل می‌کند تا در جدول با تورفتگی نمایش داده شود.
+   * زیرشاخه‌های والدِ بسته‌شده نمایش داده نمی‌شوند (باز/بسته کردن با فلش کنار نام).
+   * اگر parent_id وجود نداشته باشد (داده‌های قدیمی) همه در سطح اول می‌مانند.
    */
-  const sgColumns = useMemo(() => {
-    const map = groupSubsByParent(subgroups);
-    const kids = (id: any) => map.get(String(id)) || [];
-    const cols: { parent: any | null; rows: any[] }[] = [
-      { parent: null, rows: (map.get('__root__') || []).map((r) => ({ ...r, _childCount: kids(r.id).length })) },
-    ];
-    for (const sel of sgPath) {
-      const children = kids(sel.id);
-      if (!children.length) break;
-      cols.push({
-        parent: sel,
-        rows: children.map((r) => ({ ...r, _childCount: kids(r.id).length })),
-      });
+  const subgroupTree = useMemo(() => {
+    const byParent = new Map<string, any[]>();
+    for (const s of subgroups) {
+      const key = s.parent_id == null ? '__root__' : String(s.parent_id);
+      if (!byParent.has(key)) byParent.set(key, []);
+      (byParent.get(key) as any[]).push(s);
     }
-    return cols;
-  }, [subgroups, sgPath]);
+    const ids = new Set(subgroups.map((s) => Number(s.id)));
+    // «یتیم» = زیرگروهی که والدش دیگر وجود ندارد؛ باید در سطح اول دیده شود
+    const isOrphan = (s: any) => s.parent_id != null && !ids.has(Number(s.parent_id));
+    for (const s of subgroups) if (isOrphan(s)) {
+      const key = '__root__';
+      if (!byParent.has(key)) byParent.set(key, []);
+      if (!(byParent.get(key) as any[]).some((x) => Number(x.id) === Number(s.id))) {
+        (byParent.get(key) as any[]).push(s);
+      }
+    }
 
-  /** با باز شدن ستون جدید، پنل کالاها را در دید کاربر می‌آورد */
-  const colsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = colsRef.current;
-    if (!el) return;
-    const last = el.lastElementChild as HTMLElement | null;
-    last?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
-  }, [sgPath.length]);
+    const out: any[] = [];
+    const seen = new Set<number>();     // نمایش‌داده‌شده
+    const hidden = new Set<number>();   // زیرشاخهٔ بسته‌شده (عمداً پنهان)
+    const markHidden = (key: string) => {
+      for (const k of byParent.get(key) || []) {
+        if (hidden.has(Number(k.id)) || seen.has(Number(k.id))) continue;
+        hidden.add(Number(k.id));
+        markHidden(String(k.id));
+      }
+    };
+    const walk = (key: string, depth: number) => {
+      for (const s of byParent.get(key) || []) {
+        if (seen.has(Number(s.id))) continue; // محافظت از حلقه در دادهٔ خراب
+        seen.add(Number(s.id));
+        const kids = byParent.get(String(s.id)) || [];
+        const open = !collapsed.has(Number(s.id));
+        out.push({ ...s, _depth: depth, _childCount: kids.length, _open: open });
+        if (!kids.length) continue;
+        if (open) walk(String(s.id), depth + 1);
+        else markHidden(String(s.id)); // بچه‌های بسته‌شده نباید در انتها ظاهر شوند
+      }
+    };
+    walk('__root__', 0);
+    // فقط زیرگروه‌هایی که واقعاً دیده نشدند و پنهان هم نیستند (یعنی یتیم/حلقهٔ خراب)
+    for (const s of subgroups) {
+      const sId = Number(s.id);
+      if (!seen.has(sId) && !hidden.has(sId)) {
+        seen.add(sId);
+        out.push({ ...s, _depth: 0, _childCount: 0, _open: true });
+      }
+    }
+    return out;
+  }, [subgroups, collapsed]);
 
-  /** فهرست تخت زیرگروه‌ها برای کشویی «داخل زیرگروه» */
-  const subgroupTree = useMemo(() => flattenSubs(subgroups), [subgroups]);
+  /** باز/بسته کردن یک شاخه */
+  const toggleCollapsed = useCallback((id: number) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
 
-  /** انتخاب ردیف در ستون شمارهٔ index؛ ستون‌های بعد از آن بسته می‌شوند */
-  function selectSubgroup(index: number, row: any) {
-    setSgPath((prev) => [...prev.slice(0, index), row]);
-  }
-
-  /** حذف یک سطح از مسیر انتخاب (بستن ستون‌های بعدی) */
-  function closePathFrom(index: number) {
-    setSgPath((prev) => prev.slice(0, index));
-  }
+  /** همه والدها را ببند یا باز کن */
+  const setAllCollapsed = useCallback(
+    (close: boolean) => {
+      if (!close) return setCollapsed(new Set());
+      const parents = new Set<number>();
+      for (const s of subgroups) {
+        for (const c of subgroups) {
+          if (Number(c.parent_id) === Number(s.id)) parents.add(Number(s.id));
+        }
+      }
+      setCollapsed(parents);
+    },
+    [subgroups]
+  );
 
   async function saveGroup() {
     const v = await fGroup.validateFields();
@@ -438,7 +429,7 @@ export default function ProductsPage() {
       setProdModal({ open: false });
       setWhDraft([]);
       invalidateLookups();
-      await loadProducts(selSg.id, deepProducts, sortMode);
+      await loadProducts(selSg.id);
       msg.success(additions.length ? `ذخیره شد — کالا به ${faNum(additions.length)} انبار اضافه شد` : 'ذخیره شد');
     } catch (e: any) { msg.error(e.message); }
   }
@@ -495,7 +486,7 @@ export default function ProductsPage() {
     setProducts(arr);
     apiSend('/api/products/reorder', 'POST', { ids: arr.map((p) => p.id) })
       .then(() => msg.success('ترتیب ذخیره شد'))
-      .catch((e: any) => { msg.error(e.message); loadProducts(selSg?.id, deepProducts, sortMode); });
+      .catch((e: any) => { msg.error(e.message); loadProducts(selSg?.id); });
   }
 
   /** کد پیشنهادی بعدی گروه کالا (بر اساس الگوی تنظیمات) */
@@ -530,7 +521,7 @@ export default function ProductsPage() {
         kind,
         ids: products.map((p) => p.id),
       });
-      await loadProducts(selSg.id, deepProducts, sortMode);
+      await loadProducts(selSg.id);
       msg.success(`${kind === 'serial' ? 'سریال' : 'بارکد'} برای ${res.count} کالا تولید شد`);
     } catch (e: any) { msg.error(e.message); } finally { setLoading(false); }
   }
@@ -570,9 +561,8 @@ export default function ProductsPage() {
         <div>
           <h2>کالاها و گروه‌ها</h2>
           <div className="anb-muted">
-            گروه ← زیرگروه ← زیرگروه‌های داخلی ← کالا: با انتخاب هر زیرگروهی که خودش زیرگروه دارد، ستون بعدی
-            خودکار باز می‌شود. ترتیب کالاها را می‌توانید با کلید «کد» یا «دستی» (کشیدن ردیف‌ها) تعیین کنید؛
-            کد کالا هنگام ثبت به‌صورت خودکار ساخته می‌شود و الگوی آن در تنظیمات قابل تغییر است.
+            ساختار گروه ← زیرگروه ← کالا: زیرگروه‌های داخلی با فلش کنار نام باز و بسته می‌شوند و کد گروه‌ها
+            خودکار ساخته می‌شود. در پنل کالاها ردیف‌ها را با دستگیرهٔ کنار هر ردیف جابه‌جا کنید؛ ترتیب ذخیره می‌شود.
           </div>
         </div>
         <Space wrap>
@@ -592,24 +582,7 @@ export default function ProductsPage() {
         </Space>
       </div>
 
-      {sgPath.length ? (
-        <div className="anb-toolbar" style={{ marginBottom: 8 }}>
-          <span className="anb-muted">مسیر انتخاب:</span>
-          <Tag color="blue">{selGroup?.name}</Tag>
-          {sgPath.map((s, i) => (
-            <Tag key={s.id} color="geekblue" closable onClose={() => closePathFrom(i)}>{s.name}</Tag>
-          ))}
-          <Button size="small" type="text" icon={<ClearOutlined />} onClick={() => closePathFrom(0)}>پاک کردن</Button>
-        </div>
-      ) : null}
-
-      <div
-        ref={colsRef}
-        className="anb-cols"
-        style={{
-          gridTemplateColumns: ['230px', ...sgColumns.map(() => '220px'), 'minmax(600px, 1fr)'].join(' '),
-        }}
-      >
+      <div className="anb-3col">
         <Panel
           title="۱) گروه کالاها"
           rows={groups}
@@ -638,70 +611,98 @@ export default function ProductsPage() {
             { title: 'زیرگروه', dataIndex: 'subgroup_count', width: 80, render: (v: any) => faNum(v) },
           ]}
         />
-
-        {/* ستون‌های آبشاری زیرگروه‌ها: هر انتخاب با فرزند داشتن، ستون بعدی را باز می‌کند */}
-        {sgColumns.map((col, ci) => {
-          const isLast = ci === sgColumns.length - 1;
-          return (
-            <Panel
-              key={`sgcol-${ci}-${col.parent?.id ?? 'root'}`}
-              title={ci === 0 ? '۲) زیرگروه‌ها' : `زیرگروه‌های «${col.parent?.name || ''}»`}
-              rows={col.rows}
-              loading={loading}
-              zebra
-              paginate={false}
-              selectedId={sgPath[ci]?.id ?? null}
-              disabled={!selGroup}
-              hint="ابتدا یک گروه را از ستون سمت راست انتخاب کنید"
-              onSelect={(r) => selectSubgroup(ci, r)}
-              onAdd={() => {
-                fSg.resetFields();
-                fSg.setFieldValue('parent_id', col.parent ? col.parent.id : undefined);
-                setSgModal({ open: true, parent: col.parent || undefined });
-              }}
-              onEdit={(r) => { fSg.setFieldsValue({ name: r.name, parent_id: r.parent_id ?? undefined }); setSgModal({ open: true, row: r }); }}
-              onDelete={(r) => del('product_subgroups', r, async () => {
-                closePathFrom(ci);
-                await loadSubgroups(selGroup.id);
-              })}
-              extra={isLast ? (
-                <Tooltip title="افزودن زیرگروه داخلی به زیرگروه انتخاب‌شده">
-                  <Button
-                    size="small"
-                    icon={<SubnodeOutlined />}
-                    disabled={!selSg}
-                    onClick={() => {
-                      fSg.resetFields();
-                      fSg.setFieldValue('parent_id', selSg.id);
-                      setSgModal({ open: true, parent: selSg });
-                    }}
-                  />
-                </Tooltip>
-              ) : null}
-              columns={[
-                {
-                  title: 'نام زیرگروه',
-                  dataIndex: 'name',
-                  className: 'anb-wrap-cell',
-                  render: (v: any, r: any) => (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} title={r.parent_name ? `داخل: ${r.parent_name}` : undefined}>
-                      <span className={r._childCount > 0 ? 'anb-sg-parent' : undefined}>{v}</span>
-                      {r._childCount > 0 ? (
-                        <Tag color="blue" style={{ marginInlineStart: 2, fontSize: 10, lineHeight: '16px' }}>
-                          {faNum(r._childCount)}
-                        </Tag>
-                      ) : null}
-                    </span>
-                  ),
-                },
-                { title: 'کالا', dataIndex: 'product_count', width: 56, render: (v: any) => faNum(v) },
-              ]}
-            />
-          );
-        })}
-
         <Panel
-          title={`${faNum(sgColumns.length + 2)}) کالاها`}
+          title="۲) زیرگروه‌ها"
+          rows={subgroupTree}
+          loading={loading}
+          zebra
+          paginate={false}
+          selectedId={selSg?.id}
+          disabled={!selGroup}
+          hint="ابتدا یک گروه را از ستون سمت راست انتخاب کنید"
+          onSelect={(r) => setSelSg(r)}
+          onAdd={() => { fSg.resetFields(); fSg.setFieldValue('parent_id', undefined); setSgModal({ open: true }); }}
+          onEdit={(r) => { fSg.setFieldsValue({ name: r.name, parent_id: r.parent_id ?? undefined }); setSgModal({ open: true, row: r }); }}
+          onDelete={(r) => del('product_subgroups', r, async () => { if (selSg?.id === r.id) setSelSg(null); await loadSubgroups(selGroup.id); })}
+          extra={
+            <Space size={4}>
+              <Tooltip title="باز کردن همه شاخه‌ها">
+                <Button
+                  size="small"
+                  icon={<NodeExpandOutlined />}
+                  disabled={!subgroups.length}
+                  onClick={() => setAllCollapsed(false)}
+                />
+              </Tooltip>
+              <Tooltip title="بستن همه شاخه‌ها">
+                <Button
+                  size="small"
+                  icon={<NodeCollapseOutlined />}
+                  disabled={!subgroups.some((x: any) => x.child_count > 0)}
+                  onClick={() => setAllCollapsed(true)}
+                />
+              </Tooltip>
+              <Tooltip title="افزودن زیرگروه به زیرگروه انتخاب‌شده">
+                <Button
+                  size="small"
+                  icon={<SubnodeOutlined />}
+                  disabled={!selSg}
+                  onClick={() => {
+                    fSg.resetFields();
+                    fSg.setFieldValue('parent_id', selSg.id);
+                    setSgModal({ open: true, parent: selSg });
+                  }}
+                >
+                  زیرگروه داخلی
+                </Button>
+              </Tooltip>
+            </Space>
+          }
+          columns={[
+            {
+              title: 'نام زیرگروه',
+              dataIndex: 'name',
+              render: (v: any, r: any) => (
+                <span
+                  style={{ paddingInlineStart: (r._depth || 0) * 18, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  title={r.parent_name ? `داخل: ${r.parent_name}` : undefined}
+                >
+                  {r._childCount > 0 ? (
+                    <Tooltip title={r._open ? 'بستن زیرگروه‌های داخلی' : 'باز کردن زیرگروه‌های داخلی'}>
+                      <Button
+                        size="small"
+                        type="text"
+                        aria-label={r._open ? 'بستن' : 'باز کردن'}
+                        icon={r._open ? <DownOutlined /> : <LeftOutlined />}
+                        style={{ width: 20, height: 20, minWidth: 20, padding: 0, fontSize: 10 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleCollapsed(Number(r.id));
+                        }}
+                      />
+                    </Tooltip>
+                  ) : (
+                    <span style={{ width: 20, display: 'inline-block' }} />
+                  )}
+                  {(r._depth || 0) > 0 ? <span className="anb-muted">↳</span> : null}
+                  <span className={r._childCount > 0 ? 'anb-sg-parent' : undefined}>{v}</span>
+                  {r._childCount > 0 ? (
+                    <Tag style={{ marginInlineStart: 4, fontSize: 10, lineHeight: '16px' }}>{faNum(r._childCount)}</Tag>
+                  ) : null}
+                </span>
+              ),
+            },
+            { title: 'کالا', dataIndex: 'product_count', width: 64, render: (v: any) => faNum(v) },
+            {
+              title: 'داخلی',
+              dataIndex: 'child_count',
+              width: 64,
+              render: (v: any) => (Number(v) > 0 ? <Tag color="blue">{faNum(v)}</Tag> : <span className="anb-muted">—</span>),
+            },
+          ]}
+        />
+        <Panel
+          title="۳) کالاها"
           rows={products}
           loading={loading}
           disabled={!selSg}
@@ -733,7 +734,7 @@ export default function ProductsPage() {
             void loadWhRows(r.id);
             setProdModal({ open: true, row: r });
           }}
-          onDelete={(r) => del('products', r, async () => { await loadProducts(selSg.id, deepProducts, sortMode); await loadSubgroups(selGroup.id); })}
+          onDelete={(r) => del('products', r, async () => { await loadProducts(selSg.id); await loadSubgroups(selGroup.id); })}
           onProforma={canProforma ? (r) => addToProforma([r]) : undefined}
           onDetail={(r) => router.push(`/products/${r.id}`)}
           extra={
@@ -803,7 +804,7 @@ export default function ProductsPage() {
                   {r.description
                     ? (
                       <Tooltip title={<div style={{ whiteSpace: 'pre-wrap' }}>{r.description}</div>}>
-                        <InfoCircleOutlined style={{ color: 'var(--anb-primary)', cursor: 'help' }} />
+                        <InfoCircleOutlined style={{ color: '#2563eb', cursor: 'help' }} />
                       </Tooltip>
                     )
                     : null}
@@ -821,7 +822,7 @@ export default function ProductsPage() {
           <Form.Item
             name="code"
             label="کد گروه"
-            tooltip="اگر خالی بماند، هنگام ذخیره به‌صورت خودکار از الگوی تنظیمات ساخته می‌شود"
+            tooltip="اگر خالی بماند، هنگام ذخیره به‌صورت خودکار از الگوی تنظیمات ساخته می‌شود (مثلاً 001)"
           >
             <Input placeholder="خودکار (مثلاً 001)" />
           </Form.Item>
