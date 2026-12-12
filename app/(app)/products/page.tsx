@@ -19,6 +19,7 @@ import BarcodeView from '@/components/BarcodeView';
 import { printArea } from '@/lib/printClient';
 import { addToCart } from '@/lib/proformaCart';
 import { useCan } from '@/lib/perm';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 
 type PanelProps = {
   title: string;
@@ -202,9 +203,15 @@ export default function ProductsPage() {
   const [sgDraftInput, setSgDraftInput] = useState('');
   const [sgModal, setSgModal] = useState<{ open: boolean; row?: any; parent?: any }>({ open: false });
   /** نمایش کالاهای زیرگروه‌های تودرتو هم */
-  const [deepProducts, setDeepProducts] = useState(true);
+  const [deepProducts, setDeepProducts] = usePageState<boolean>('products:deep', true);
   /** شناسه زیرگروه‌هایی که شاخهشان بسته است */
-  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
+  /** شاخه‌های بسته‌شده (به‌صورت آرایه ذخیره می‌شود تا با تعویض تب از دست نرود) */
+  const [collapsedIds, setCollapsedIds] = usePageState<number[]>('products:collapsed', []);
+  const collapsed = useMemo(() => new Set<number>(collapsedIds), [collapsedIds]);
+  /** گروه/زیرگروه انتخاب‌شده هم در تب همین صفحه می‌ماند */
+  const [savedGroupId, setSavedGroupId] = usePageState<number | null>('products:groupId', null);
+  const [savedSgId, setSavedSgId] = usePageState<number | null>('products:sgId', null);
+  useScrollRestore('products');
   const [prodModal, setProdModal] = useState<{ open: boolean; row?: any }>({ open: false });
   /** انبارهایی که کالا همزمان با ثبت در آن‌ها تعریف می‌شود */
   const [whDraft, setWhDraft] = useState<Array<{ warehouse_id?: number; qty: number; min_qty: number; max_qty: number; location: string }>>([]);
@@ -236,6 +243,21 @@ export default function ProductsPage() {
   }, []);
 
   useEffect(() => { loadGroups(); }, [loadGroups]);
+
+  // بازگرداندن انتخاب قبلی از تب ذخیره‌شده
+  useEffect(() => {
+    if (selGroup || !savedGroupId || !groups.length) return;
+    const g = groups.find((x: any) => Number(x.id) === Number(savedGroupId));
+    if (g) setSelGroup(g);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, savedGroupId, selGroup]);
+
+  useEffect(() => {
+    if (selSg || !savedSgId || !subgroups.length) return;
+    const s = subgroups.find((x: any) => Number(x.id) === Number(savedSgId));
+    if (s) setSelSg(s);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subgroups, savedSgId, selSg]);
   useEffect(() => { loadSubgroups(selGroup?.id); setSelSg(null); setProducts([]); }, [selGroup?.id, loadSubgroups]);
   useEffect(() => { loadProducts(selSg?.id, deepProducts); setSelProd(null); }, [selSg?.id, deepProducts, loadProducts]);
 
@@ -298,27 +320,22 @@ export default function ProductsPage() {
 
   /** باز/بسته کردن یک شاخه */
   const toggleCollapsed = useCallback((id: number) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+    setCollapsedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }, [setCollapsedIds]);
 
   /** همه والدها را ببند یا باز کن */
   const setAllCollapsed = useCallback(
     (close: boolean) => {
-      if (!close) return setCollapsed(new Set());
+      if (!close) return setCollapsedIds([]);
       const parents = new Set<number>();
       for (const s of subgroups) {
         for (const c of subgroups) {
           if (Number(c.parent_id) === Number(s.id)) parents.add(Number(s.id));
         }
       }
-      setCollapsed(parents);
+      setCollapsedIds([...parents]);
     },
-    [subgroups]
+    [subgroups, setCollapsedIds]
   );
 
   async function saveGroup() {
@@ -589,7 +606,7 @@ export default function ProductsPage() {
           loading={loading}
           zebra
           selectedId={selGroup?.id}
-          onSelect={(r) => setSelGroup(r)}
+          onSelect={(r) => { setSelGroup(r); setSavedGroupId(Number(r.id)); }}
           onAdd={async () => {
             fGroup.resetFields();
             const code = await suggestGroupCode();
@@ -620,7 +637,7 @@ export default function ProductsPage() {
           selectedId={selSg?.id}
           disabled={!selGroup}
           hint="ابتدا یک گروه را از ستون سمت راست انتخاب کنید"
-          onSelect={(r) => setSelSg(r)}
+          onSelect={(r) => { setSelSg(r); setSavedSgId(Number(r.id)); }}
           onAdd={() => { fSg.resetFields(); fSg.setFieldValue('parent_id', undefined); setSgModal({ open: true }); }}
           onEdit={(r) => { fSg.setFieldsValue({ name: r.name, parent_id: r.parent_id ?? undefined }); setSgModal({ open: true, row: r }); }}
           onDelete={(r) => del('product_subgroups', r, async () => { if (selSg?.id === r.id) setSelSg(null); await loadSubgroups(selGroup.id); })}

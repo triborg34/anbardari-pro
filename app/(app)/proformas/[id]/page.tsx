@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTabTitle } from '@/components/TabBar';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Button, Card, Col, Divider, Empty, Form, Input, InputNumber, Popconfirm, Row, Select, Space, Switch, Table, Tag,
@@ -40,6 +41,7 @@ export default function ProformaEditorPage() {
 
   const [pfId, setPfId] = useState<number | undefined>(isNew ? undefined : Number(idParam));
   const [number, setNumber] = useState<string>('');
+  useTabTitle(number ? `پیش‌فاکتور ${number}` : null);
   const [meta, setMeta] = useState<any>(null);
   const [items, setItems] = useState<ProformaItem[]>([]);
   const [discount, setDiscount] = useState(0);

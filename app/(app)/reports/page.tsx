@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 import {
   Button, Card, Checkbox, Col, Divider, Dropdown, Form, Input, Radio, Row, Select, Space, Table, Tag, Tooltip, message,
 } from 'antd';
@@ -52,11 +53,12 @@ const REPORTS_WITH_DATE = new Set([
 
 export default function ReportsPage() {
   const lookups = useLookups();
-  const [key, setKey] = useState('goods_stock');
-  const [filters, setFilters] = useState<any>({ from: '', to: '' });
+  const [key, setKey] = usePageState<string>('reports:key', 'goods_stock');
+  const [filters, setFilters] = usePageState<any>('reports:filters', { from: '', to: '' });
   const [data, setData] = useState<{ columns: any[]; rows: any[]; totals: any; title: string } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [hidden, setHidden] = useState<string[]>([]);
+  const [hidden, setHidden] = usePageState<string[]>('reports:hidden', []);
+  useScrollRestore('reports');
   const [sort, setSort] = useState<string>('');
   const [dir, setDir] = useState<'asc' | 'desc'>('asc');
   const [paper, setPaper] = useState<'A4' | 'A5'>('A4');

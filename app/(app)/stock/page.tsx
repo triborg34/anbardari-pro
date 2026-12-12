@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Tooltip, message } from 'antd';
 import { EditOutlined, ReloadOutlined, SearchOutlined, FileExcelOutlined, WarningOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
@@ -37,11 +38,11 @@ export default function StockPage() {
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   /** 0 = همهٔ انبارها */
-  const [warehouseId, setWarehouseId] = useState<number>(0);
+  const [warehouseId, setWarehouseId] = usePageState<number>('stock:warehouseId', 0);
   /** 0 = همهٔ گروه‌ها */
-  const [groupId, setGroupId] = useState<number>(0);
+  const [groupId, setGroupId] = usePageState<number>('stock:groupId', 0);
   /** 0 = همهٔ زیرگروه‌ها */
-  const [subgroupId, setSubgroupId] = useState<number>(0);
+  const [subgroupId, setSubgroupId] = usePageState<number>('stock:subgroupId', 0);
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<any>(null);
   const [form] = Form.useForm();

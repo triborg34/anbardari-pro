@@ -18,6 +18,7 @@ import { normalizeText, searchTerms } from '@/lib/search';
 import { DOC_TYPES } from '@/lib/docsClient';
 import { faNum, formatJalali, money, num } from '@/lib/format';
 import { printArea } from '@/lib/printClient';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 
 type Props = { type: string };
 
@@ -30,7 +31,8 @@ export default function DocumentPage({ type }: Props) {
   const meta = DOC_TYPES[type];
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [filters, setFilters] = useState<any>({ from: '', to: '', person_id: undefined, warehouse_id: undefined, q: '' });
+  const [filters, setFilters] = usePageState<any>(`doc:${type}:filters`, { from: '', to: '', person_id: undefined, warehouse_id: undefined, q: '' });
+  useScrollRestore(`doc:${type}`);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   /** سند در حال ویرایش (null = ثبت سند جدید) */

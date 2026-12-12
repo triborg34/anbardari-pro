@@ -100,6 +100,77 @@ a {
   padding: 16px 20px 44px;
 }
 
+/* ---------- نوار تب (هر بخش در تب خودش، با حفظ وضعیت) ---------- */
+.anb-tabbar {
+  position: sticky;
+  top: 56px;
+  z-index: 19;
+  background: var(--anb-panel);
+  border-bottom: 1px solid var(--anb-border);
+  padding: 4px 10px 0;
+}
+
+.anb-tabbar .ant-tabs {
+  margin-bottom: 0;
+}
+
+.anb-tabbar .ant-tabs-nav {
+  margin-bottom: 0 !important;
+}
+
+.anb-tabbar .ant-tabs-tab {
+  background: var(--anb-panel-soft) !important;
+  border-color: var(--anb-border) !important;
+  padding: 3px 10px !important;
+  font-size: 12px;
+  max-width: 220px;
+}
+
+/* تب فعال: واضح در هر دو پوسته */
+.anb-tabbar .ant-tabs-tab-active {
+  background: color-mix(in srgb, var(--anb-primary) 30%, var(--anb-panel)) !important;
+  border-color: var(--anb-primary) !important;
+  box-shadow: inset 0 -3px 0 var(--anb-primary);
+}
+
+.anb-tabbar .ant-tabs-tab-active .ant-tabs-tab-btn,
+.anb-tabbar .ant-tabs-tab-active .anb-tab-label {
+  color: var(--anb-text) !important;
+  font-weight: 700;
+}
+
+.anb-tabbar .ant-tabs-tab:not(.ant-tabs-tab-active) .ant-tabs-tab-btn {
+  color: var(--anb-muted) !important;
+}
+
+.anb-tabbar .ant-tabs-tab:hover .ant-tabs-tab-btn {
+  color: var(--anb-primary) !important;
+}
+
+.anb-tab-label {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.anb-tabbar-more {
+  border: 1px solid var(--anb-border);
+  background: var(--anb-panel-soft);
+  color: var(--anb-muted);
+  border-radius: 6px;
+  height: 24px;
+  width: 28px;
+  cursor: pointer;
+}
+
+.anb-tabbar-more:hover {
+  color: var(--anb-primary);
+  border-color: var(--anb-primary);
+}
+
 /* نوار کناری: آخرین آیتم منو (ابزارها) نباید زیر نوار وضعیت ثابت پایین بیفتد */
 .anb-sider {
   position: sticky;

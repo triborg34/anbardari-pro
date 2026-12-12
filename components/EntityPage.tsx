@@ -8,6 +8,7 @@ import {
   DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, FileExcelOutlined,
 } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { invalidateLookups, useLookups } from '@/lib/lookupsClient';
 
 export type FieldDef = {
@@ -57,7 +58,7 @@ export default function EntityPage({
 }: Props) {
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [q, setQ] = useState('');
+  const [q, setQ] = usePageState<string>(`entity:${entity}:q`, '');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [form] = Form.useForm();

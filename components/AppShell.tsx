@@ -18,6 +18,7 @@ import {
 import { useThemePref } from '@/components/Providers';
 import { THEME_COLORS } from '@/lib/theme';
 import ProformaCartBadge from '@/components/ProformaCartBadge';
+import TabBar from '@/components/TabBar';
 import { formatJalaliLong } from '@/lib/format';
 import GlobalSearch from '@/components/GlobalSearch';
 
@@ -236,6 +237,20 @@ export default function AppShell({
     return match || pathname;
   }, [pathname]);
 
+  /**
+   * برچسب تب مسیر فعلی: نام آیتم منو، و برای صفحه‌های تودرتو
+   * (مثل جزئیات کالا یا پیش‌فاکتور) نام والد + شناسه.
+   */
+  const tabLabel = useMemo(() => {
+    const flat = NAV.flatMap((g) => g.items);
+    const exact = flat.find((i) => i.key === pathname);
+    if (exact) return exact.label;
+    const parent = flat.find((i) => pathname.startsWith(i.key + '/'));
+    const tail = pathname.split('/').filter(Boolean).pop() || '';
+    if (parent) return `${parent.label} — ${tail}`;
+    return pathname;
+  }, [pathname]);
+
   async function doLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/login');
@@ -316,6 +331,13 @@ export default function AppShell({
             </Dropdown>
           </div>
         </Header>
+
+        <TabBar
+          pathname={pathname}
+          label={tabLabel}
+          pinned={[{ path: '/dashboard', label: 'داشبورد' }]}
+          onNavigate={(path) => router.push(path)}
+        />
 
         <Content className="anb-page">{children}</Content>
 

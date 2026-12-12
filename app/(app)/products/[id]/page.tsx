@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useTabTitle } from '@/components/TabBar';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Alert, Button, Card, Col, Descriptions, Divider, Empty, Row, Space, Spin, Statistic, Table, Tag, message,
@@ -29,6 +30,7 @@ export default function ProductDetailPage() {
   const [msg, ctx] = message.useMessage();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
+  useTabTitle(data?.product?.name ? `کالا: ${data.product.name}` : null);
   const canProforma = useCan('proformas');
 
   useEffect(() => {

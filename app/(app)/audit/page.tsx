@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { Button, Card, Input, Space, Table, Tag, message } from 'antd';
 import { FileExcelOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import JalaliDate from '@/components/JalaliDate';
@@ -10,9 +11,10 @@ import { faNum } from '@/lib/format';
 export default function AuditPage() {
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [q, setQ] = useState('');
+  const [from, setFrom] = usePageState<string>('audit:from', '');
+  const [to, setTo] = usePageState<string>('audit:to', '');
+  const [q, setQ] = usePageState<string>('audit:q', '');
+  useScrollRestore('audit');
   const [msg, ctx] = message.useMessage();
 
   const load = useCallback(async () => {

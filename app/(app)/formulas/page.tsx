@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip, message } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, AppstoreAddOutlined } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
@@ -9,7 +10,8 @@ import { faNum } from '@/lib/format';
 
 export default function FormulasPage() {
   const lookups = useLookups();
-  const [type, setType] = useState<'production' | 'decomposition'>('production');
+  const [type, setType] = usePageState<'production' | 'decomposition'>('formulas:type', 'production');
+  useScrollRestore('formulas');
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [modal, setModal] = useState<{ open: boolean; row?: any }>({ open: false });

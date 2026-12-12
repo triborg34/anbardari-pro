@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Card, Empty, Input, Space, Spin, Switch, Table, Tag, Tooltip, message } from 'antd';
 import { ArrowRightOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
@@ -19,7 +20,8 @@ export default function SearchResultsPage() {
   const [q, setQ] = useState(qParam);
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [inStock, setInStock] = useState(false);
+  const [inStock, setInStock] = usePageState<boolean>('search:inStock', false);
+  useScrollRestore('search');
 
   async function run(term: string, stockOnly = inStock) {
     if (!term.trim()) {

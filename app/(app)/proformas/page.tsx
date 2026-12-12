@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { useRouter } from 'next/navigation';
 import { Button, Card, Input, Popconfirm, Select, Space, Table, Tag, Tooltip, message } from 'antd';
 import {
@@ -14,8 +15,9 @@ import { faNum, formatJalali, money } from '@/lib/format';
 export default function ProformasPage() {
   const router = useRouter();
   const [rows, setRows] = useState<any[]>([]);
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState<string | undefined>();
+  const [q, setQ] = usePageState<string>('proformas:q', '');
+  const [status, setStatus] = usePageState<string | undefined>('proformas:status', undefined);
+  useScrollRestore('proformas');
   const [loading, setLoading] = useState(false);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [msg, ctx] = message.useMessage();

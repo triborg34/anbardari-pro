@@ -6,6 +6,7 @@ import {
 } from 'antd';
 import { SaveOutlined, UploadOutlined, ReloadOutlined, SunOutlined, MoonOutlined, CheckOutlined } from '@ant-design/icons';
 import { useThemePref } from '@/components/Providers';
+import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { THEME_COLORS } from '@/lib/theme';
 import { apiGet, apiSend } from '@/lib/client';
 import { DOC_TYPES } from '@/lib/docsClient';
@@ -83,6 +84,8 @@ function UserThemePanel() {
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Record<string, any>>({});
+  const [activeTab, setActiveTab] = usePageState<string>('settings:tab', 'company');
+  useScrollRestore('settings');
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
   const [msg, ctx] = message.useMessage();
@@ -162,6 +165,8 @@ export default function SettingsPage() {
 
       <Form form={form} layout="vertical">
         <Tabs
+          activeKey={activeTab}
+          onChange={setActiveTab}
           items={[
             {
               key: 'company',
