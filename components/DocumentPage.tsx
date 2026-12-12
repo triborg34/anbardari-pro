@@ -384,7 +384,7 @@ export default function DocumentPage({ type }: Props) {
         okText={editing ? 'ذخیره تغییرات' : 'ثبت سند'}
         cancelText="انصراف"
         width={1050}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical">
           {editing ? (

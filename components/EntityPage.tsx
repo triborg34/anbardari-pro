@@ -302,7 +302,7 @@ export default function EntityPage({
         okText="ذخیره"
         cancelText="انصراف"
         width={720}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
