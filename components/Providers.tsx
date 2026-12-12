@@ -60,6 +60,7 @@ export default function Providers({
     root.style.setProperty('--anb-panel', p.panel);
     root.style.setProperty('--anb-panel-soft', p.panelSoft);
     root.style.setProperty('--anb-border', p.border);
+    root.style.setProperty('--anb-popup-border', p.popupBorder);
     root.style.setProperty('--anb-text', p.text);
     root.style.setProperty('--anb-muted', p.muted);
     root.style.setProperty('--anb-header', p.header);

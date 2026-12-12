@@ -33,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     '--anb-panel': p.panel,
     '--anb-panel-soft': p.panelSoft,
     '--anb-border': p.border,
+    '--anb-popup-border': p.popupBorder,
     '--anb-text': p.text,
     '--anb-muted': p.muted,
     '--anb-header': p.header,

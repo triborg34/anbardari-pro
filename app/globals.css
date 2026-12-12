@@ -101,6 +101,44 @@ a {
 }
 
 /* ---------- نوار تب (هر بخش در تب خودش، با حفظ وضعیت) ---------- */
+/*
+ * کادر دور منوهای بازشو (انتخاب‌گرها، تاریخ، منوی کشویی، فیلتر جدول، زیرمنو و پاپ‌اور).
+ * پیش از این این پنل‌ها فقط سایه داشتند و در پس‌زمینهٔ روشن/تیره مرز مشخصی نداشتند.
+ */
+.ant-select-dropdown,
+.ant-dropdown .ant-dropdown-menu,
+.ant-picker-dropdown .ant-picker-panel-container,
+.ant-picker-dropdown .ant-picker-panel,
+.ant-cascader-dropdown,
+.ant-cascader-menus,
+.ant-popover .ant-popover-inner,
+.ant-table-filter-dropdown,
+.ant-menu-submenu-popup .ant-menu,
+.ant-select-tree-dropdown .ant-select-tree-list {
+  border: 1px solid var(--anb-popup-border, var(--anb-border)) !important;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14) !important;
+}
+
+/* کادر داخلی پنل تاریخ و فیلتر جدول دوخطی نشود */
+.ant-picker-dropdown .ant-picker-panel {
+  border: 0 !important;
+}
+
+html[data-theme='dark'] .ant-select-dropdown,
+html[data-theme='dark'] .ant-dropdown .ant-dropdown-menu,
+html[data-theme='dark'] .ant-picker-dropdown .ant-picker-panel-container,
+html[data-theme='dark'] .ant-popover .ant-popover-inner,
+html[data-theme='dark'] .ant-cascader-dropdown,
+html[data-theme='dark'] .ant-table-filter-dropdown,
+html[data-theme='dark'] .ant-menu-submenu-popup .ant-menu {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* گزینه‌های منو در پوستهٔ تیره کمی روشن‌تر از پنل باشند */
+.ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background: var(--anb-hover) !important;
+}
+
 .anb-tabbar {
   position: sticky;
   top: 56px;
