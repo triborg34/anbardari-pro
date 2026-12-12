@@ -15,7 +15,11 @@ export async function GET() {
       person_groups: all('SELECT id, name FROM person_groups ORDER BY name'),
       warehouses: all('SELECT id, name, code, active FROM warehouses ORDER BY name'),
       units: all('SELECT id, name FROM units ORDER BY name'),
-      product_groups: all('SELECT id, name, code FROM product_groups ORDER BY name'),
+      product_groups: all(
+        `SELECT id, name, code FROM product_groups
+         ORDER BY (code IS NULL OR code = ''), CASE WHEN code GLOB '[0-9]*' THEN 0 ELSE 1 END,
+                  LENGTH(code), code COLLATE NOCASE, name`
+      ),
       subgroups: all(
         `SELECT s.id, s.name, s.group_id, s.parent_id, g.name AS group_name, par.name AS parent_name
          FROM product_subgroups s

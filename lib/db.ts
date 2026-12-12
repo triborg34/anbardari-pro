@@ -52,9 +52,9 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   theme_color: '#2563eb',
   theme_dark: '0',
   show_search: '1',
-  // الگوی کد خودکار کالا؛ [N3] = شماره ترتیبی ۳ رقمی → 001, 002, …
-  product_code_pattern: '[N3]',
-  product_code_auto: '1',
+  // الگوی کد خودکار «گروه کالا»؛ [N3] = شماره ترتیبی ۳ رقمی → 001, 002, …
+  group_code_pattern: '[N3]',
+  group_code_auto: '1',
   font_family: 'Vazirmatn',
   toolbar_size: 'large',
   network_mode: 'server',

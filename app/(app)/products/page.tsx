@@ -3,13 +3,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Alert, Button, Card, Divider, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Table, Tag,
+  Alert, Button, Card, Divider, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag,
   Tooltip, message,
 } from 'antd';
 import {
   BarcodeOutlined, DeleteOutlined, EditOutlined, EyeOutlined, HolderOutlined,
-  InfoCircleOutlined, NumberOutlined, OrderedListOutlined, SortAscendingOutlined,
-  PlusOutlined, PrinterOutlined, ShoppingCartOutlined, SubnodeOutlined, ClearOutlined,
+  InfoCircleOutlined, NumberOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined,
+  SubnodeOutlined, ClearOutlined,
 } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
 import { invalidateLookups, useLookups } from '@/lib/lookupsClient';
@@ -230,8 +230,8 @@ export default function ProductsPage() {
    */
   const [sgPath, setSgPath] = useState<any[]>([]);
   const selSg = sgPath.length ? sgPath[sgPath.length - 1] : null;
-  /** ترتیب نمایش کالاها: بر اساس کد کالا یا ترتیب دستی (Drag & Drop) */
-  const [sortMode, setSortMode] = useState<'code' | 'manual'>('code');
+  /** ترتیب نمایش کالاها همیشه ترتیب دستی (Drag & Drop) است */
+  const sortMode = 'manual' as const;
   const [selProd, setSelProd] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [msg, ctx] = message.useMessage();
@@ -285,19 +285,6 @@ export default function ProductsPage() {
     loadProducts(selSg?.id, deepProducts, sortMode);
     setSelProd(null);
   }, [selSg?.id, deepProducts, sortMode, loadProducts]);
-
-  // ترتیب نمایش انتخاب‌شدهٔ کاربر در همین مرورگر می‌ماند
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem('anb-products-sort');
-      if (v === 'code' || v === 'manual') setSortMode(v);
-    } catch { /* ignore */ }
-  }, []);
-
-  function changeSortMode(v: 'code' | 'manual') {
-    setSortMode(v);
-    try { localStorage.setItem('anb-products-sort', v); } catch { /* ignore */ }
-  }
 
   /**
    * ستون‌های آبشاری زیرگروه‌ها.
@@ -511,26 +498,23 @@ export default function ProductsPage() {
       .catch((e: any) => { msg.error(e.message); loadProducts(selSg?.id, deepProducts, sortMode); });
   }
 
-  /** کد پیشنهادی بعدی از سرور (بر اساس الگوی تنظیمات) */
-  async function suggestCode(): Promise<string> {
+  /** کد پیشنهادی بعدی گروه کالا (بر اساس الگوی تنظیمات) */
+  async function suggestGroupCode(): Promise<string> {
     try {
-      const d = await apiGet<{ code: string }>('/api/products/code');
+      const d = await apiGet<{ code: string }>('/api/product-groups/code');
       return d.code || '';
     } catch {
       return '';
     }
   }
 
-  /** تولید کد برای کالاهای بدون کد در همین فهرست */
-  async function generateCodes() {
-    if (!products.length) return msg.warning('کالایی در این فهرست نیست');
+  /** تولید کد برای گروه‌های بدون کد */
+  async function generateGroupCodes() {
     try {
       setLoading(true);
-      const res = await apiSend<{ count: number }>('/api/products/code', 'POST', {
-        ids: products.map((p) => p.id),
-      });
-      await loadProducts(selSg?.id, deepProducts, sortMode);
-      msg.success(res.count ? `کد برای ${faNum(res.count)} کالا تولید شد` : 'همهٔ کالاهای این فهرست کد دارند');
+      const res = await apiSend<{ count: number }>('/api/product-groups/code', 'POST', {});
+      await loadGroups();
+      msg.success(res.count ? `کد برای ${faNum(res.count)} گروه تولید شد` : 'همهٔ گروه‌ها کد دارند');
     } catch (e: any) {
       msg.error(e.message);
     } finally {
@@ -633,7 +617,19 @@ export default function ProductsPage() {
           zebra
           selectedId={selGroup?.id}
           onSelect={(r) => setSelGroup(r)}
-          onAdd={() => { fGroup.resetFields(); setSgDraft([]); setSgDraftInput(''); setGroupModal({ open: true }); }}
+          onAdd={async () => {
+            fGroup.resetFields();
+            const code = await suggestGroupCode();
+            fGroup.setFieldsValue({ code });
+            setSgDraft([]);
+            setSgDraftInput('');
+            setGroupModal({ open: true });
+          }}
+          extra={
+            <Tooltip title="تولید کد برای گروه‌های بدون کد">
+              <Button size="small" type="primary" ghost icon={<NumberOutlined />} onClick={generateGroupCodes} />
+            </Tooltip>
+          }
           onEdit={(r) => { fGroup.setFieldsValue(r); setSgDraft([]); setSgDraftInput(''); setGroupModal({ open: true, row: r }); loadSubgroups(r.id); }}
           onDelete={(r) => del('product_groups', r, async () => { if (selGroup?.id === r.id) setSelGroup(null); await loadGroups(); })}
           columns={[
@@ -712,14 +708,13 @@ export default function ProductsPage() {
           hint="ابتدا یک زیرگروه را انتخاب کنید"
           selectedId={selProd?.id ?? null}
           onSelect={(r) => setSelProd(r)}
-          sortable={sortMode === 'manual'}
+          sortable
           zebra
           paginate={false}
-          onReorder={sortMode === 'manual' ? reorderProducts : undefined}
-          onAdd={async () => {
+          onReorder={reorderProducts}
+          onAdd={() => {
             fProd.resetFields();
-            const code = await suggestCode();
-            fProd.setFieldsValue({ has_price: false, code });
+            fProd.setFieldsValue({ has_price: false });
             setWhDraft([defaultWhRow()]);
             setProdModal({ open: true });
           }}
@@ -743,20 +738,6 @@ export default function ProductsPage() {
           onDetail={(r) => router.push(`/products/${r.id}`)}
           extra={
             <Space size={4}>
-              <Tooltip title="ترتیب نمایش: بر اساس کد کالا یا ترتیب دستی (کشیدن ردیف)">
-                <Segmented
-                  size="small"
-                  value={sortMode}
-                  onChange={(v) => changeSortMode(v as 'code' | 'manual')}
-                  options={[
-                    { label: 'کد', value: 'code', icon: <SortAscendingOutlined /> },
-                    { label: 'دستی', value: 'manual', icon: <OrderedListOutlined /> },
-                  ]}
-                />
-              </Tooltip>
-              <Tooltip title="تولید کد برای کالاهای بدون کد">
-                <Button size="small" icon={<NumberOutlined />} disabled={!products.length} onClick={generateCodes} />
-              </Tooltip>
               <Tooltip title="با روشن بودن، کالاهای زیرگروه‌های داخلی هم نمایش داده می‌شوند">
                 <Button
                   size="small"
@@ -780,12 +761,6 @@ export default function ProductsPage() {
             </Space>
           }
           columns={[
-            {
-              title: 'کد', dataIndex: 'code', width: 78,
-              render: (v: any) => (v
-                ? <span style={{ fontVariantNumeric: 'tabular-nums' }}>{v}</span>
-                : <span className="anb-muted">—</span>),
-            },
             {
               // جای ستون «شرح فنی» بازتر است تا متن‌های بلند خوانا بمانند
               title: 'شرح فنی', dataIndex: 'serial',
@@ -843,7 +818,13 @@ export default function ProductsPage() {
       <Modal open={groupModal.open} title={groupModal.row ? 'ویرایش گروه' : 'گروه جدید'} onCancel={() => setGroupModal({ open: false })} onOk={saveGroup} okText="ذخیره" cancelText="انصراف" width={560}>
         <Form form={fGroup} layout="vertical">
           <Form.Item name="name" label="نام گروه" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="code" label="کد گروه"><Input /></Form.Item>
+          <Form.Item
+            name="code"
+            label="کد گروه"
+            tooltip="اگر خالی بماند، هنگام ذخیره به‌صورت خودکار از الگوی تنظیمات ساخته می‌شود"
+          >
+            <Input placeholder="خودکار (مثلاً 001)" />
+          </Form.Item>
         </Form>
 
         <Divider style={{ margin: '4px 0 10px' }}>زیرگروه‌ها (اختیاری — هر تعداد بخواهید)</Divider>
@@ -939,13 +920,7 @@ export default function ProductsPage() {
 
           <Divider style={{ margin: '2px 0 12px' }}>اطلاعات تکمیلی کالا</Divider>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0 14px' }}>
-            <Form.Item
-              name="code"
-              label="کد کالا"
-              tooltip="اگر خالی بماند، هنگام ذخیره به‌صورت خودکار از الگوی تنظیمات ساخته می‌شود"
-            >
-              <Input placeholder="خودکار (مثلاً 001)" />
-            </Form.Item>
+            <Form.Item name="code" label="کد کالا"><Input /></Form.Item>
             <Form.Item name="unit_id" label="واحد">
               <Select showSearch optionFilterProp="label" options={lookups.units.map((u) => ({ value: u.id, label: u.name }))} allowClear />
             </Form.Item>

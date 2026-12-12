@@ -96,8 +96,12 @@ export const ENTITIES: Record<string, EntityDef> = {
     list: (f) => {
       const s = searchable(f.q, ['g.name', 'g.code']);
       return {
+        // ترتیب گروه‌ها بر اساس «کد گروه» (عددی) و سپس نام است
         sql: `SELECT g.*, (SELECT COUNT(*) FROM product_subgroups s WHERE s.group_id = g.id) AS subgroup_count
-              FROM product_groups g WHERE 1=1 ${s.clause} ORDER BY g.name`,
+              FROM product_groups g WHERE 1=1 ${s.clause}
+              ORDER BY (g.code IS NULL OR g.code = ''),
+                       CASE WHEN g.code GLOB '[0-9]*' THEN 0 ELSE 1 END,
+                       LENGTH(g.code), g.code COLLATE NOCASE, g.name`,
         params: s.params,
       };
     },

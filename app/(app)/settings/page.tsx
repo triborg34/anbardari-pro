@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  Button, Card, Checkbox, Col, ColorPicker, Divider, Form, Input, InputNumber, Radio, Row, Select, Space, Switch, Tabs, Tag, Upload, message, Alert, Typography,
+  Button, Card, Checkbox, Col, ColorPicker, Divider, Form, Input, InputNumber, Radio, Row, Segmented, Select, Space, Switch, Tabs, Tag, Tooltip, Upload, message, Alert, Typography,
 } from 'antd';
-import { SaveOutlined, UploadOutlined, ReloadOutlined } from '@ant-design/icons';
+import { SaveOutlined, UploadOutlined, ReloadOutlined, SunOutlined, MoonOutlined, CheckOutlined } from '@ant-design/icons';
+import { useThemePref } from '@/components/Providers';
+import { THEME_COLORS } from '@/lib/theme';
 import { apiGet, apiSend } from '@/lib/client';
 import { DOC_TYPES } from '@/lib/docsClient';
 import SignatureSettings from '@/components/SignatureSettings';
@@ -21,6 +23,63 @@ const THEMES = [
   { label: 'قهوه‌ای', value: '#92400e' },
   { label: 'خاکستری', value: '#475569' },
 ];
+
+/**
+ * پوستهٔ همین کاربر: روشن/تیره + رنگ، با ذخیرهٔ فوری روی حساب کاربر
+ * (همان چیزی که دکمهٔ «پوسته» در نوار بالای برنامه انجام می‌دهد).
+ */
+function UserThemePanel() {
+  const { mode, color, userColor, setTheme, saving } = useThemePref();
+  const [busy, setBusy] = React.useState(false);
+  const pick = async (patch: { mode?: 'light' | 'dark'; color?: string }) => {
+    setBusy(true);
+    try { await setTheme(patch); } finally { setBusy(false); }
+  };
+  return (
+    <div>
+      <Divider orientation="right" style={{ fontSize: 12 }}>پوستهٔ من</Divider>
+      <Row gutter={16} align="middle">
+        <Col xs={24} md={8}>
+          <div className="anb-muted" style={{ fontSize: 12, marginBottom: 4 }}>حالت روشن / تیره</div>
+          <Segmented
+            block
+            value={mode}
+            disabled={busy || saving}
+            onChange={(v) => pick({ mode: v as 'light' | 'dark' })}
+            options={[
+              { label: 'روشن', value: 'light', icon: <SunOutlined /> },
+              { label: 'تیره', value: 'dark', icon: <MoonOutlined /> },
+            ]}
+          />
+        </Col>
+        <Col xs={24} md={16}>
+          <div className="anb-muted" style={{ fontSize: 12, marginBottom: 4 }}>رنگ اصلی</div>
+          <Space wrap>
+            {THEME_COLORS.map((c) => (
+              <Tooltip key={c.value} title={c.label}>
+                <span
+                  onClick={() => pick({ color: c.value })}
+                  style={{
+                    width: 26, height: 26, borderRadius: 8, background: c.value, cursor: 'pointer',
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff',
+                    outline: color === c.value ? `2px solid ${c.value}` : 'none', outlineOffset: 1,
+                    border: '1px solid rgba(0,0,0,.12)',
+                  }}
+                >
+                  {color === c.value ? <CheckOutlined /> : null}
+                </span>
+              </Tooltip>
+            ))}
+            {userColor ? <Button size="small" onClick={() => pick({ color: '' })}>رنگ پیش‌فرض</Button> : null}
+          </Space>
+        </Col>
+      </Row>
+      <div className="anb-muted" style={{ fontSize: 12, marginTop: 8 }}>
+        این تنظیم برای حساب شما ذخیره می‌شود و بلافاصله اعمال می‌گردد.
+      </div>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Record<string, any>>({});
@@ -45,7 +104,7 @@ export default function SettingsPage() {
       print_show_background: d.settings?.print_show_background === '1',
       proforma_show_signatures: d.settings?.proforma_show_signatures !== '0',
       theme_dark: d.settings?.theme_dark === '1',
-      product_code_auto: d.settings?.product_code_auto !== '0',
+      group_code_auto: d.settings?.group_code_auto !== '0',
       sms_enabled: d.settings?.sms_enabled === '1',
     });
   }
@@ -324,21 +383,22 @@ export default function SettingsPage() {
                     در الگو از <Text code>[N4]</Text> برای شماره ترتیبی (۴ رقم)، <Text code>[Y]</Text> سال، <Text code>[M]</Text> ماه و{' '}
                     <Text code>[D]</Text> روز استفاده کنید. مثال: <Text code>S[N4]</Text> → S0001
                   </Paragraph>
-                  <Divider orientation="right" style={{ fontSize: 12 }}>کد خودکار کالا</Divider>
+                  <Divider orientation="right" style={{ fontSize: 12 }}>کد خودکار گروه کالا</Divider>
                   <Paragraph className="anb-muted" style={{ fontSize: 12 }}>
-                    کد کالا هنگام ثبت کالای جدید (اگر خالی بماند) خودکار ساخته می‌شود. مثال: الگوی{' '}
-                    <Text code>[N3]</Text> کدهای <Text code>001</Text>، <Text code>002</Text>، … و الگوی{' '}
-                    <Text code>00[N1]</Text> کدهای <Text code>001</Text>، <Text code>002</Text> می‌سازد.
+                    کد «گروه کالا» هنگام ثبت گروه جدید (اگر خالی بماند) خودکار ساخته می‌شود و فهرست گروه‌ها
+                    بر اساس همین کد مرتب می‌شود. مثال: الگوی <Text code>[N3]</Text> کدهای{' '}
+                    <Text code>001</Text>، <Text code>002</Text>، … و الگوی <Text code>00[N1]</Text> کدهای{' '}
+                    <Text code>001</Text>، <Text code>002</Text> می‌سازد.
                   </Paragraph>
                   <Row gutter={12}>
                     <Col xs={24} md={8}>
-                      <Form.Item name="product_code_pattern" label="الگوی کد کالا" tooltip="[N3] = شماره ترتیبی ۳ رقمی، [Y] سال، [M] ماه، [D] روز">
+                      <Form.Item name="group_code_pattern" label="الگوی کد گروه" tooltip="[N3] = شماره ترتیبی ۳ رقمی، [Y] سال، [M] ماه، [D] روز">
                         <Input placeholder="[N3]" />
                       </Form.Item>
                     </Col>
                     <Col xs={24} md={8}>
-                      <Form.Item name="product_code_auto" label="تولید خودکار کد کالا" valuePropName="checked"
-                        tooltip="اگر روشن باشد، برای کالای بدون کد به‌صورت خودکار کد ساخته می‌شود">
+                      <Form.Item name="group_code_auto" label="تولید خودکار کد گروه" valuePropName="checked"
+                        tooltip="اگر روشن باشد، برای گروه بدون کد به‌صورت خودکار کد ساخته می‌شود">
                         <Switch checkedChildren="بله" unCheckedChildren="خیر" />
                       </Form.Item>
                     </Col>
@@ -409,14 +469,16 @@ export default function SettingsPage() {
               label: 'پوسته',
               children: (
                 <Card size="small" className="anb-card">
+                  <UserThemePanel />
+                  <Divider orientation="right" style={{ fontSize: 12 }}>پیش‌فرض سیستم (برای کاربران بدون انتخاب شخصی)</Divider>
                   <Row gutter={16}>
                     <Col xs={24} md={12}>
-                      <Form.Item name="theme_color" label="رنگ اصلی">
+                      <Form.Item name="theme_color" label="رنگ پیش‌فرض">
                         <Select options={THEMES.map((t) => ({ value: t.value, label: <Space><Tag color={t.value} /> {t.label}</Space> }))} />
                       </Form.Item>
                     </Col>
                     <Col xs={24} md={12}>
-                      <Form.Item name="theme_dark" label="پوسته تاریک" valuePropName="checked"><Switch /></Form.Item>
+                      <Form.Item name="theme_dark" label="پوستهٔ تاریک پیش‌فرض" valuePropName="checked"><Switch /></Form.Item>
                     </Col>
                   </Row>
                   <Divider orientation="right" style={{ fontSize: 12 }}>پنل پیامکی (اختیاری)</Divider>
