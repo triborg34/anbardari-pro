@@ -300,7 +300,7 @@ export default function AppShell({
               className="mobile-menu-btn" />
             <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setCollapsed(!collapsed)} />
             <span style={{ fontWeight: 700, fontSize: 15 }}>{company}</span>
-            <Tag color="blue" style={{ marginInlineStart: 8 }}>تحت شبکه</Tag>
+            {/* <Tag color="blue" style={{ marginInlineStart: 8 }}>تحت شبکه</Tag> */}
           </div>
           <div className="anb-header-right">
             <ProformaCartBadge canUse={user.is_admin || user.permissions.includes('proformas')} />
