@@ -8,6 +8,7 @@ import {
 import {
   DeleteOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SearchOutlined, SwapOutlined,
   ControlOutlined, SwapRightOutlined, ScanOutlined, ExportOutlined, CheckCircleOutlined, HolderOutlined,
+  EditOutlined,
 } from '@ant-design/icons';
 import JalaliDate from '@/components/JalaliDate';
 import Voucher from '@/components/Voucher';
@@ -32,6 +33,9 @@ export default function DocumentPage({ type }: Props) {
   const [filters, setFilters] = useState<any>({ from: '', to: '', person_id: undefined, warehouse_id: undefined, q: '' });
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
+  /** سند در حال ویرایش (null = ثبت سند جدید) */
+  const [editing, setEditing] = useState<{ id: number; number: string } | null>(null);
+  const [loadingDoc, setLoadingDoc] = useState(false);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<Item[]>([newItem()]);
   const [form] = Form.useForm();
@@ -95,11 +99,48 @@ export default function DocumentPage({ type }: Props) {
 
   function openNew() {
     form.resetFields();
+    setEditing(null);
     setItems([newItem()]);
     const initial: any = { date: new Date().toISOString().slice(0, 10) };
     if (meta.warehouses === 'single') initial.warehouse_id = warehouses[0]?.id;
     form.setFieldsValue(initial);
     setOpen(true);
+  }
+
+  /** باز کردن سند موجود در فرم برای ویرایش */
+  async function openEdit(id: number) {
+    setLoadingDoc(true);
+    try {
+      const doc = await apiGet<any>(`/api/documents/${id}`);
+      if (doc.canEdit === false) return msg.error('این سند قابل ویرایش نیست');
+      form.resetFields();
+      form.setFieldsValue({
+        date: doc.date,
+        number: doc.number || '',
+        person_id: doc.person_id ?? undefined,
+        warehouse_id: doc.warehouse_id ?? undefined,
+        warehouse2_id: doc.warehouse2_id ?? undefined,
+        raw_warehouse_id: doc.raw_warehouse_id ?? undefined,
+        product_warehouse_id: doc.product_warehouse_id ?? undefined,
+        formula_id: doc.formula_id ?? undefined,
+        note: doc.note || '',
+      });
+      setItems(
+        (doc.items || []).map((i: any) => ({
+          key: itemKey++,
+          product_id: Number(i.product_id),
+          qty: Number(i.qty) || 0,
+          price: Number(i.price) || 0,
+          note: i.note || '',
+        }))
+      );
+      setEditing({ id: doc.id, number: doc.number || '' });
+      setOpen(true);
+    } catch (e: any) {
+      msg.error(e.message);
+    } finally {
+      setLoadingDoc(false);
+    }
   }
 
   async function save() {
@@ -108,13 +149,24 @@ export default function DocumentPage({ type }: Props) {
     if (!clean.length) return msg.warning('حداقل یک ردیف کالا با مقدار وارد کنید');
     setSaving(true);
     try {
-      await apiSend('/api/documents', 'POST', {
+      const payload = {
         type,
         ...v,
         items: clean.map((i) => ({ product_id: i.product_id, qty: Number(i.qty), price: Number(i.price || 0), note: i.note || '' })),
-      });
-      msg.success('سند ثبت شد');
+      };
+      if (editing) {
+        await apiSend(`/api/documents/${editing.id}`, 'PUT', payload);
+        msg.success('تغییرات سند ذخیره شد');
+        // اگر پیش‌نمایش چاپ همین سند باز است، نسخهٔ تازه بارگذاری شود
+        if (printDoc && Number(printDoc.id) === editing.id) {
+          apiGet<any>(`/api/documents/${editing.id}`).then(setPrintDoc).catch(() => {});
+        }
+      } else {
+        await apiSend('/api/documents', 'POST', payload);
+        msg.success('سند ثبت شد');
+      }
       setOpen(false);
+      setEditing(null);
       await load();
     } catch (e: any) {
       msg.error(e.message);
@@ -232,6 +284,17 @@ export default function DocumentPage({ type }: Props) {
       render: (_: any, r: any) => (
         <Space size={2}>
           <Tooltip title="چاپ"><Button size="small" type="text" icon={<PrinterOutlined />} onClick={(e) => { e.stopPropagation(); openPrint(r.id); }} /></Tooltip>
+          {meta.editable && !r.converted_from ? (
+            <Tooltip title="ویرایش سند">
+              <Button
+                size="small"
+                type="text"
+                loading={loadingDoc}
+                icon={<EditOutlined />}
+                onClick={(e) => { e.stopPropagation(); openEdit(r.id); }}
+              />
+            </Tooltip>
+          ) : null}
           {type === 'purchase_request' && (
             <Popconfirm title="تبدیل به سند ورود کالا؟" okText="تبدیل" cancelText="انصراف" onConfirm={() => convert(r.id)}>
               <Button size="small" type="text" icon={<CheckCircleOutlined />} disabled={!!r.converted_from} title="تبدیل به ورود کالا" />
@@ -312,16 +375,25 @@ export default function DocumentPage({ type }: Props) {
       {/* ---------- new document modal ---------- */}
       <Modal
         open={open}
-        title={`${meta.title} — سند جدید`}
-        onCancel={() => setOpen(false)}
+        title={editing ? `${meta.title} — ویرایش سند ${faNum(editing.number)}` : `${meta.title} — سند جدید`}
+        onCancel={() => { setOpen(false); setEditing(null); }}
         onOk={save}
         confirmLoading={saving}
-        okText="ثبت سند"
+        okText={editing ? 'ذخیره تغییرات' : 'ثبت سند'}
         cancelText="انصراف"
         width={1050}
         destroyOnClose
       >
         <Form form={form} layout="vertical">
+          {editing ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 10 }}
+              message="این سند ویرایش می‌شود"
+              description="با ذخیره، اقلام و گردش‌های انبار این سند از نو محاسبه می‌شوند؛ موجودی سایر اسناد تغییری نمی‌کند."
+            />
+          ) : null}
           <Row gutter={10}>
             <Col span={5}>
               <Form.Item name="date" label="تاریخ" rules={[{ required: true, message: 'تاریخ الزامي' }]}>

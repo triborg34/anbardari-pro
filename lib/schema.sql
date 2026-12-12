@@ -82,7 +82,8 @@ CREATE TABLE IF NOT EXISTS documents (
   person_id INTEGER, warehouse_id INTEGER, warehouse2_id INTEGER,
   raw_warehouse_id INTEGER, product_warehouse_id INTEGER, formula_id INTEGER,
   note TEXT, user_id INTEGER, created_at TEXT NOT NULL,
-  converted_from INTEGER
+  converted_from INTEGER,
+  edited_at TEXT, edited_by TEXT      -- آخرین ویرایش سند (چه کسی و چه زمانی)
 );
 CREATE TABLE IF NOT EXISTS document_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER NOT NULL,

@@ -160,6 +160,17 @@ function migrate(db: Database.Database) {
   db.exec('CREATE INDEX IF NOT EXISTS idx_psg_group ON product_subgroups(group_id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_psg_parent ON product_subgroups(parent_id)');
 
+  // ── ویرایش اسناد: ثبت زمان و کاربر ویرایش ──
+  const docCols = (db.prepare('PRAGMA table_info(documents)').all() as any[]).map((c) => String(c.name));
+  if (!docCols.includes('edited_at')) {
+    db.exec('ALTER TABLE documents ADD COLUMN edited_at TEXT');
+    console.log('[db] added documents.edited_at');
+  }
+  if (!docCols.includes('edited_by')) {
+    db.exec('ALTER TABLE documents ADD COLUMN edited_by TEXT');
+    console.log('[db] added documents.edited_by');
+  }
+
   // ── پوستهٔ کاربری: هر کاربر حالت روشن/تیره و رنگ دلخواه خودش را دارد ──
   const userCols = (db.prepare('PRAGMA table_info(users)').all() as any[]).map((c) => String(c.name));
   if (!userCols.includes('theme_mode')) {

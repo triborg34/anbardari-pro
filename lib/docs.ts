@@ -23,24 +23,30 @@ export type DocMeta = {
   warehouses: 'single' | 'double' | 'production';
   stock: boolean;
   color: string;
+  /** سند پس از ثبت قابل ویرایش است (گردش‌های انبار از نو ساخته می‌شود) */
+  editable?: boolean;
 };
 
 export const DOC_TYPES: Record<DocType, DocMeta> = {
   receipt: {
     key: 'receipt', label: 'ورود کالا', title: 'رسید ورود کالا', module: 'receipt',
     party: 'person', warehouses: 'single', stock: true, color: '#16a34a',
+    editable: true,
   },
   issue: {
     key: 'issue', label: 'خروج کالا', title: 'حواله خروج کالا', module: 'issue',
     party: 'person', warehouses: 'single', stock: true, color: '#dc2626',
+    editable: true,
   },
   return_in: {
     key: 'return_in', label: 'برگشت از ورود کالا', title: 'برگشت از ورود کالا', module: 'return_in',
     party: 'person', warehouses: 'single', stock: true, color: '#f59e0b',
+    editable: true,
   },
   return_out: {
     key: 'return_out', label: 'برگشت از خروج کالا', title: 'برگشت از خروج کالا', module: 'return_out',
     party: 'person', warehouses: 'single', stock: true, color: '#0ea5e9',
+    editable: true,
   },
   transfer: {
     key: 'transfer', label: 'انتقال کالا بین انبارها', title: 'برگه انتقال کالا', module: 'transfer',
@@ -49,10 +55,12 @@ export const DOC_TYPES: Record<DocType, DocMeta> = {
   production: {
     key: 'production', label: 'تولید کالا', title: 'برگه تولید کالا', module: 'production',
     party: 'none', warehouses: 'production', stock: true, color: '#0d9488',
+    editable: true,
   },
   decomposition: {
     key: 'decomposition', label: 'تجزیه کالا', title: 'برگه تجزیه کالا', module: 'decomposition',
     party: 'none', warehouses: 'production', stock: true, color: '#ea580c',
+    editable: true,
   },
   purchase_request: {
     key: 'purchase_request', label: 'درخواست خرید کالا', title: 'برگه درخواست خرید کالا', module: 'purchase_request',
@@ -124,11 +132,82 @@ export type DocInput = {
   items: { product_id: number; qty: number; price?: number; note?: string }[];
 };
 
+/* ------------------------------------------------------------------ *
+ * نوشتن اقلام و گردش‌های یک سند
+ * هم برای «ثبت سند جدید» و هم برای «ویرایش سند» استفاده می‌شود تا منطق
+ * موجودی در یک جا بماند و سند ویرایش‌شده دقیقاً مثل سند جدید حساب شود.
+ * ------------------------------------------------------------------ */
+function writeDocumentBody(docId: number, input: DocInput, number: string) {
+  const insItem = getDbRef().prepare(
+    'INSERT INTO document_items (document_id, product_id, qty, price, note) VALUES (?,?,?,?,?)'
+  );
+  const insMov = getDbRef().prepare(
+    `INSERT INTO movements (document_id, type, number, date, product_id, warehouse_id, qty_in, qty_out, person_id, note)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`
+  );
+
+  for (const it of input.items) {
+    const qty = Number(it.qty || 0);
+    if (!it.product_id || qty <= 0) throw new HttpError(400, 'ردیف کالا نامعتبر است (کالا و مقدار)');
+    insItem.run(docId, it.product_id, qty, Number(it.price || 0), it.note || '');
+  }
+
+  const push = (pid: number, whId: number | null, qtyIn: number, qtyOut: number, note = '') => {
+    if (!whId) throw new HttpError(400, 'انبار انتخاب نشده است');
+    insMov.run(docId, input.type, number, input.date, pid, whId, qtyIn, qtyOut, input.person_id || null, note);
+  };
+
+  if (input.type === 'receipt') {
+    for (const it of input.items) push(it.product_id, input.warehouse_id!, Number(it.qty), 0);
+  } else if (input.type === 'issue') {
+    for (const it of input.items) push(it.product_id, input.warehouse_id!, 0, Number(it.qty));
+  } else if (input.type === 'return_in') {
+    for (const it of input.items) push(it.product_id, input.warehouse_id!, 0, Number(it.qty));
+  } else if (input.type === 'return_out') {
+    for (const it of input.items) push(it.product_id, input.warehouse_id!, Number(it.qty), 0);
+  } else if (input.type === 'transfer') {
+    if (!input.warehouse2_id) throw new HttpError(400, 'انبار مقصد را انتخاب کنید');
+    if (input.warehouse_id === input.warehouse2_id) throw new HttpError(400, 'انبار مبدأ و مقصد یکسان است');
+    for (const it of input.items) {
+      push(it.product_id, input.warehouse_id!, 0, Number(it.qty), 'خروج انتقال');
+      push(it.product_id, input.warehouse2_id!, Number(it.qty), 0, 'ورود انتقال');
+    }
+  } else if (input.type === 'production' || input.type === 'decomposition') {
+    const formula = one<any>('SELECT * FROM formulas WHERE id = ?', input.formula_id);
+    if (!formula) throw new HttpError(400, 'فرمول انتخاب نشده است');
+    const components = all<any>('SELECT * FROM formula_items WHERE formula_id = ?', formula.id);
+    const base = Number(formula.qty || 1) || 1;
+    const sign = input.type === 'production' ? 1 : -1;
+
+    const totalOut = input.items.reduce((s, i) => s + Number(i.qty), 0);
+    const ratio = totalOut / base;
+    for (const it of input.items) {
+      if (sign === 1) push(it.product_id, input.product_warehouse_id!, Number(it.qty), 0, 'تولید');
+      else push(it.product_id, input.product_warehouse_id!, 0, Number(it.qty), 'تجزیه');
+    }
+    for (const c of components) {
+      const q = Number(c.qty) * ratio;
+      if (q <= 0) continue;
+      if (sign === 1) push(c.product_id, input.raw_warehouse_id!, 0, q, 'مصرف تولید');
+      else push(c.product_id, input.raw_warehouse_id!, q, 0, 'خروجی تجزیه');
+    }
+  } else if (input.type === 'purchase_request') {
+    // درخواست خرید موجودی را تغییر نمی‌دهد
+  } else {
+    throw new HttpError(400, 'نوع سند نامعتبر است');
+  }
+}
+
+function assertDocInput(input: DocInput) {
+  if (!DOC_TYPES[input.type]) throw new HttpError(400, 'نوع سند نامعتبر است');
+  if (!input.date) throw new HttpError(400, 'تاریخ سند الزامی است');
+  if (!input.items || input.items.length === 0) throw new HttpError(400, 'حداقل یک ردیف کالا لازم است');
+}
+
 export function createDocument(input: DocInput, user: { id: number; username: string }) {
   const meta = DOC_TYPES[input.type];
   if (!meta) throw new HttpError(400, 'نوع سند نامعتبر است');
-  if (!input.date) throw new HttpError(400, 'تاریخ سند الزامی است');
-  if (!input.items || input.items.length === 0) throw new HttpError(400, 'حداقل یک ردیف کالا لازم است');
+  assertDocInput(input);
 
   return tx(() => {
     const number = input.number && input.number.trim() ? input.number.trim() : nextNumber(input.type, input.date);
@@ -151,63 +230,62 @@ export function createDocument(input: DocInput, user: { id: number; username: st
       now
     );
     const docId = Number(info.lastInsertRowid);
-    const insItem = getDbRef().prepare(
-      'INSERT INTO document_items (document_id, product_id, qty, price, note) VALUES (?,?,?,?,?)'
-    );
-    const insMov = getDbRef().prepare(
-      `INSERT INTO movements (document_id, type, number, date, product_id, warehouse_id, qty_in, qty_out, person_id, note)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`
-    );
-
-    for (const it of input.items) {
-      const qty = Number(it.qty || 0);
-      if (!it.product_id || qty <= 0) throw new HttpError(400, 'ردیف کالا نامعتبر است (کالا و مقدار)');
-      insItem.run(docId, it.product_id, qty, Number(it.price || 0), it.note || '');
-    }
-
-    const push = (pid: number, whId: number | null, qtyIn: number, qtyOut: number, note = '') => {
-      if (!whId) throw new HttpError(400, 'انبار انتخاب نشده است');
-      insMov.run(docId, input.type, number, input.date, pid, whId, qtyIn, qtyOut, input.person_id || null, note);
-    };
-
-    if (input.type === 'receipt') {
-      for (const it of input.items) push(it.product_id, input.warehouse_id!, Number(it.qty), 0);
-    } else if (input.type === 'issue') {
-      for (const it of input.items) push(it.product_id, input.warehouse_id!, 0, Number(it.qty));
-    } else if (input.type === 'return_in') {
-      for (const it of input.items) push(it.product_id, input.warehouse_id!, 0, Number(it.qty));
-    } else if (input.type === 'return_out') {
-      for (const it of input.items) push(it.product_id, input.warehouse_id!, Number(it.qty), 0);
-    } else if (input.type === 'transfer') {
-      if (!input.warehouse2_id) throw new HttpError(400, 'انبار مقصد را انتخاب کنید');
-      if (input.warehouse_id === input.warehouse2_id) throw new HttpError(400, 'انبار مبدأ و مقصد یکسان است');
-      for (const it of input.items) {
-        push(it.product_id, input.warehouse_id!, 0, Number(it.qty), 'خروج انتقال');
-        push(it.product_id, input.warehouse2_id!, Number(it.qty), 0, 'ورود انتقال');
-      }
-    } else if (input.type === 'production' || input.type === 'decomposition') {
-      const formula = one<any>('SELECT * FROM formulas WHERE id = ?', input.formula_id);
-      if (!formula) throw new HttpError(400, 'فرمول انتخاب نشده است');
-      const components = all<any>('SELECT * FROM formula_items WHERE formula_id = ?', formula.id);
-      const base = Number(formula.qty || 1) || 1;
-      const sign = input.type === 'production' ? 1 : -1;
-
-      const totalOut = input.items.reduce((s, i) => s + Number(i.qty), 0);
-      const ratio = totalOut / base;
-      for (const it of input.items) {
-        if (sign === 1) push(it.product_id, input.product_warehouse_id!, Number(it.qty), 0, 'تولید');
-        else push(it.product_id, input.product_warehouse_id!, 0, Number(it.qty), 'تجزیه');
-      }
-      for (const c of components) {
-        const q = Number(c.qty) * ratio;
-        if (q <= 0) continue;
-        if (sign === 1) push(c.product_id, input.raw_warehouse_id!, 0, q, 'مصرف تولید');
-        else push(c.product_id, input.raw_warehouse_id!, q, 0, 'خروجی تجزیه');
-      }
-    }
-
+    writeDocumentBody(docId, input, number);
     bumpSequence(input.type, input.date);
     return { id: docId, number };
+  });
+}
+
+/** آیا سند قابل ویرایش است؟ (سندهای تبدیل‌شده و انواع غیرمجاز قابل ویرایش نیستند) */
+export function canEditDocument(doc: any): boolean {
+  if (!doc) return false;
+  const meta = DOC_TYPES[doc.type as DocType];
+  if (!meta || !meta.editable) return false;
+  if (doc.converted_from) return false;
+  return true;
+}
+
+/**
+ * ویرایش سند موجود: سربرگ سند به‌روزرسانی و اقلام و گردش‌های انبار کامل از نو
+ * ساخته می‌شوند تا موجودی درست بماند (سند و شمارهٔ آن حفظ می‌شود).
+ */
+export function updateDocument(id: number, input: DocInput, user: { id: number; username: string }) {
+  return tx(() => {
+    const doc = one<any>('SELECT * FROM documents WHERE id = ?', id);
+    if (!doc) throw new HttpError(404, 'سند یافت نشد');
+    if (!isDocType(doc.type)) throw new HttpError(400, 'نوع سند نامعتبر است');
+    if (!canEditDocument(doc)) throw new HttpError(400, 'این سند قابل ویرایش نیست');
+    if (input.type !== doc.type) throw new HttpError(400, 'نوع سند قابل تغییر نیست');
+    assertDocInput(input);
+
+    const number = input.number && input.number.trim() ? input.number.trim() : doc.number;
+    const dup = one<any>('SELECT id FROM documents WHERE type = ? AND number = ? AND id <> ?', doc.type, number, id);
+    if (dup) throw new HttpError(400, 'شمارهٔ سند تکراری است');
+
+    run('DELETE FROM movements WHERE document_id = ?', id);
+    run('DELETE FROM document_items WHERE document_id = ?', id);
+
+    run(
+      `UPDATE documents SET number = ?, date = ?, person_id = ?, warehouse_id = ?, warehouse2_id = ?,
+        raw_warehouse_id = ?, product_warehouse_id = ?, formula_id = ?, note = ?,
+        edited_at = ?, edited_by = ?
+       WHERE id = ?`,
+      number,
+      input.date,
+      input.person_id || null,
+      input.warehouse_id || null,
+      input.warehouse2_id || null,
+      input.raw_warehouse_id || null,
+      input.product_warehouse_id || null,
+      input.formula_id || null,
+      input.note || '',
+      new Date().toISOString(),
+      user.username || '',
+      id
+    );
+
+    writeDocumentBody(id, input, number);
+    return { id, number };
   });
 }
 
