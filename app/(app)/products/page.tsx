@@ -20,6 +20,7 @@ import { printArea } from '@/lib/printClient';
 import { addToCart } from '@/lib/proformaCart';
 import { useCan } from '@/lib/perm';
 import { usePageState, useScrollRestore } from '@/lib/pageState';
+import { useScanTarget } from '@/components/ScanProvider';
 
 type PanelProps = {
   title: string;
@@ -222,6 +223,16 @@ export default function ProductsPage() {
   const [fSg] = Form.useForm();
   const [fProd] = Form.useForm();
   const hasPrice = Form.useWatch('has_price', fProd);
+
+  // بارکدخوان: در فرم کالا، کد خوانده‌شده در فیلد بارکد نوشته می‌شود
+  useScanTarget(
+    prodModal.open
+      ? (code: string) => {
+          fProd.setFieldValue('barcode', code);
+          msg.success(`بارکد ثبت شد: ${code}`);
+        }
+      : null
+  );
 
   const loadGroups = useCallback(async () => {
     const d = await apiGet<{ rows: any[] }>('/api/data/product_groups');

@@ -9,6 +9,7 @@ import { apiGet, apiSend } from '@/lib/client';
 import { useLookups } from '@/lib/lookupsClient';
 import { faNum, money, num } from '@/lib/format';
 import { printArea } from '@/lib/printClient';
+import { useScanTarget } from '@/components/ScanProvider';
 
 type CartItem = { product_id: number; name: string; code?: string; barcode?: string; qty: number; price: number };
 
@@ -34,6 +35,9 @@ export default function QuickIssuePage() {
   }, [lookups.warehouses]);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
+
+  // بارکدخوان: هر اسکن یک قلم به سبد خروج اضافه می‌کند
+  useScanTarget((value: string) => { setCode(value); scan(value); });
 
   const cartTotalQty = cart.reduce((s, i) => s + Number(i.qty || 0), 0);
   const cartTotalPrice = cart.reduce((s, i) => s + Number(i.qty || 0) * Number(i.price || 0), 0);

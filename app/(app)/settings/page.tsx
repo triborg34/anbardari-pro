@@ -107,6 +107,8 @@ export default function SettingsPage() {
       print_show_background: d.settings?.print_show_background === '1',
       proforma_show_signatures: d.settings?.proforma_show_signatures !== '0',
       theme_dark: d.settings?.theme_dark === '1',
+      scan_enabled: d.settings?.scan_enabled !== '0',
+      scan_auto_flush: d.settings?.scan_auto_flush === '1',
       group_code_auto: d.settings?.group_code_auto !== '0',
       sms_enabled: d.settings?.sms_enabled === '1',
     });
@@ -425,6 +427,51 @@ export default function SettingsPage() {
                       </Form.Item>
                     </Col>
                   </Row>
+                </Card>
+              ),
+            },
+            {
+              key: 'scanner',
+              label: 'بارکدخوان',
+              children: (
+                <Card size="small" className="anb-card">
+                  <Paragraph className="anb-muted" style={{ fontSize: 12 }}>
+                    بارکدخوان‌های USB مثل <Text strong>Honeywell Voyager XP 1250g</Text> در سیستم به‌صورت
+                    «کیبورد» شناسایی می‌شوند: کاراکترها را سریع تایپ می‌کنند و در پایان Enter می‌فرستند.
+                    برنامه همین الگو را تشخیص می‌دهد و بارکد را در جای درست استفاده می‌کند:
+                    اقلام سند، خروج سریع، فیلد بارکد کالا و جستجوی کالاهای انبار. اگر فوکوس روی هیچ کادر
+                    متنی نباشد، بارکد کالا پیدا و صفحهٔ آن باز می‌شود.
+                  </Paragraph>
+                  <Row gutter={12}>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="scan_enabled" label="فعال بودن بارکدخوان" valuePropName="checked"
+                        tooltip="اگر خاموش باشد، برنامه تایپ سریع را به‌عنوان اسکن تفسیر نمی‌کند">
+                        <Switch checkedChildren="روشن" unCheckedChildren="خاموش" />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="scan_min_len" label="حداقل طول بارکد" tooltip="کدهای کوتاه‌تر از این مقدار، اسکن شمرده نمی‌شوند">
+                        <InputNumber min={1} max={32} style={{ width: '100%' }} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="scan_max_gap" label="بیشترین فاصلهٔ کلیدها (میلی‌ثانیه)"
+                        tooltip="فاصلهٔ بین کلیدهای بارکدخوان معمولاً زیر ۳۰ مسی‌ثانیه است؛ تایپ دستی کندتر است">
+                        <InputNumber min={10} max={500} step={10} style={{ width: '100%' }} />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  <Row gutter={12}>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="scan_auto_flush" label="بدون Enter در پایان بارکد" valuePropName="checked"
+                        tooltip="اگر بارکدخوان شما در پایان کد Enter/Tab نمی‌فرستد، این گزینه را روشن کنید؛ کد بعد از توقف تایپ خودکار ثبت می‌شود">
+                        <Switch checkedChildren="روشن" unCheckedChildren="خاموش" />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  <div className="anb-muted" style={{ fontSize: 12 }}>
+                    برای تست، از دکمهٔ «بارکدخوان» در نوار بالای برنامه استفاده کنید. تغییرات با دکمهٔ «ذخیره» پایین صفحه اعمال می‌شود.
+                  </div>
                 </Card>
               ),
             },

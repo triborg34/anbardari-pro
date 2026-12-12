@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePageState, useScrollRestore } from '@/lib/pageState';
+import { useScanTarget } from '@/components/ScanProvider';
 import { Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Tooltip, message } from 'antd';
 import { EditOutlined, ReloadOutlined, SearchOutlined, FileExcelOutlined, WarningOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
@@ -44,6 +45,8 @@ export default function StockPage() {
   /** 0 = همهٔ زیرگروه‌ها */
   const [subgroupId, setSubgroupId] = usePageState<number>('stock:subgroupId', 0);
   const [q, setQ] = useState('');
+  // بارکدخوان: کد اسکن‌شده در کادر جستجو گذاشته می‌شود
+  useScanTarget((code: string) => setQ(code));
   const [editing, setEditing] = useState<any>(null);
   const [form] = Form.useForm();
   const [msg, ctx] = message.useMessage();

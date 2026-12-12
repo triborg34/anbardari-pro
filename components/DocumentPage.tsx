@@ -19,6 +19,7 @@ import { DOC_TYPES } from '@/lib/docsClient';
 import { faNum, formatJalali, money, num } from '@/lib/format';
 import { printArea } from '@/lib/printClient';
 import { usePageState, useScrollRestore } from '@/lib/pageState';
+import { useScanTarget } from '@/components/ScanProvider';
 
 type Props = { type: string };
 
@@ -248,6 +249,9 @@ export default function DocumentPage({ type }: Props) {
     const hay = String(option?.sText || '');
     return terms.every((t) => hay.includes(t));
   };
+
+  // بارکدخوان: وقتی فرم سند باز است، اسکن کالا را به اقلام اضافه می‌کند
+  useScanTarget(open ? (code: string) => onScan(code) : null);
 
   const totalQty = items.reduce((s, i) => s + Number(i.qty || 0), 0);
   const totalPrice = items.reduce((s, i) => s + Number(i.qty || 0) * Number(i.price || 0), 0);

@@ -19,6 +19,7 @@ import { useThemePref } from '@/components/Providers';
 import { THEME_COLORS } from '@/lib/theme';
 import ProformaCartBadge from '@/components/ProformaCartBadge';
 import TabBar from '@/components/TabBar';
+import ScanTester from '@/components/ScanTester';
 import { formatJalaliLong } from '@/lib/format';
 import GlobalSearch from '@/components/GlobalSearch';
 
@@ -307,6 +308,7 @@ export default function AppShell({
             {(user.is_admin || user.permissions.includes('manager') || user.permissions.includes('proformas')) && (
               <GlobalSearch canAddToProforma={user.is_admin || user.permissions.includes('proformas')} />
             )}
+            <ScanTester />
             <ThemeSwitcher />
             <span className="anb-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</span>
             <Dropdown

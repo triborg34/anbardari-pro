@@ -52,6 +52,11 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   theme_color: '#2563eb',
   theme_dark: '0',
   show_search: '1',
+  // بارکدخوان USB (HID): فعال بودن + آستانهٔ تشخیص اسکن
+  scan_enabled: '1',
+  scan_min_len: '4',
+  scan_max_gap: '90',
+  scan_auto_flush: '0',
   // الگوی کد خودکار «گروه کالا»؛ [N3] = شماره ترتیبی ۳ رقمی → 001, 002, …
   group_code_pattern: '[N3]',
   group_code_auto: '1',
@@ -159,6 +164,16 @@ function migrate(db: Database.Database) {
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_psg_group ON product_subgroups(group_id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_psg_parent ON product_subgroups(parent_id)');
+
+  // ── بارکدخوان: کلیدهای تنظیم برای پایگاه‌های قدیمی هم ساخته شوند ──
+  for (const [k, v] of [
+    ['scan_enabled', '1'],
+    ['scan_min_len', '4'],
+    ['scan_max_gap', '90'],
+    ['scan_auto_flush', '0'],
+  ]) {
+    db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?,?)').run(k, v);
+  }
 
   // ── ویرایش اسناد: ثبت زمان و کاربر ویرایش ──
   const docCols = (db.prepare('PRAGMA table_info(documents)').all() as any[]).map((c) => String(c.name));

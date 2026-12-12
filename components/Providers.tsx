@@ -6,6 +6,7 @@ import '@ant-design/v5-patch-for-react-19';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ConfigProvider, App as AntApp, theme as antdTheme } from 'antd';
 import faIR from 'antd/locale/fa_IR';
+import ScanProvider from '@/components/ScanProvider';
 import { DEFAULT_THEME, normalizeColor, normalizeMode, themePalette } from '@/lib/theme';
 import type { ThemeMode, ThemePreference } from '@/lib/theme';
 
@@ -163,7 +164,9 @@ export default function Providers({
           },
         }}
       >
-        <AntApp>{children}</AntApp>
+        <AntApp>
+          <ScanProvider>{children}</ScanProvider>
+        </AntApp>
       </ConfigProvider>
     </ThemeCtx.Provider>
   );
