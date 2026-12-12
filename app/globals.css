@@ -4,9 +4,22 @@
   --anb-primary: #2563eb;
   --anb-bg: #f5f7fb;
   --anb-panel: #ffffff;
+  --anb-panel-soft: #f8fafc;
   --anb-border: #e5e7eb;
   --anb-text: #1f2937;
   --anb-muted: #6b7280;
+  --anb-header: #ffffff;
+  --anb-zebra: #f1f5f9;
+  --anb-hover: #e8f1ff;
+}
+
+/* پوستهٔ تیره: همین متغیرها در Providers/سرور بازنویسی می‌شوند */
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+html[data-theme='dark'] body {
+  color-scheme: dark;
 }
 
 * {
@@ -43,12 +56,13 @@ a {
   font-weight: 700;
   font-size: 16px;
   color: #fff;
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  background: linear-gradient(135deg, var(--anb-primary), color-mix(in srgb, var(--anb-primary) 65%, #0f172a));
   cursor: pointer;
 }
 
 .anb-header {
-  background: #fff;
+  background: var(--anb-header);
+  color: var(--anb-text);
   border-bottom: 1px solid var(--anb-border);
   padding: 0 20px;
   height: 56px;
@@ -127,7 +141,7 @@ a {
 }
 
 .anb-card {
-  background: #fff;
+  background: var(--anb-panel);
   border: 1px solid var(--anb-border);
   border-radius: 10px;
   padding: 14px;
@@ -137,7 +151,7 @@ a {
   border: 1px solid var(--anb-border);
   border-radius: 12px;
   padding: 14px 16px;
-  background: #fff;
+  background: var(--anb-panel);
 }
 
 .anb-stat .label {
@@ -152,7 +166,7 @@ a {
 }
 
 .anb-row-selected {
-  background: #eff6ff !important;
+  background: color-mix(in srgb, var(--anb-primary) 14%, transparent) !important;
 }
 
 .clickable {
@@ -164,6 +178,30 @@ a {
   grid-template-columns: 1fr 1fr 1.7fr;
   gap: 12px;
   align-items: start;
+}
+
+/*
+ * ستون‌های آبشاری کالاها: تعداد ستون‌ها به عمق زیرگروه‌های انتخاب‌شده وابسته است.
+ * چیدمان افقی با اسکرول است تا ستون‌ها فشرده و ناخوانا نشوند.
+ */
+.anb-cols {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+@media (max-width: 900px) {
+  .anb-cols {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* سلول‌های بلند در ستون‌های باریک می‌شکنند */
+.anb-wrap-cell {
+  white-space: normal !important;
+  word-break: break-word;
 }
 
 /* ---------- جدول‌های قابل مرتب‌سازی (Drag & Drop) ---------- */
@@ -188,8 +226,8 @@ a {
 }
 
 .anb-drag-handle:hover {
-  color: #2563eb;
-  background: #eff6ff;
+  color: var(--anb-primary);
+  background: color-mix(in srgb, var(--anb-primary) 14%, transparent);
 }
 
 .anb-drag-handle:active {
@@ -202,22 +240,23 @@ a {
 
 /* رنگ‌بندی متناوب (Zebra) + Hover ملایم */
 .anb-zebra-table .ant-table-tbody > tr:nth-child(even):not(.anb-row-selected) > td {
-  background: #f1f5f9;
+  background: var(--anb-zebra);
 }
 
 .anb-rows-table .ant-table-tbody > tr.ant-table-row.clickable:hover:not(.anb-row-selected) > td {
-  background: #e8f1ff;
+  background: var(--anb-hover);
 }
 
 /* ردیف انتخاب‌شده */
-.anb-zebra-table .ant-table-tbody > tr.ant-table-row.anb-row-selected > td {
-  background: #dbeafe !important;
+.anb-zebra-table .ant-table-tbody > tr.ant-table-row.anb-row-selected > td,
+.anb-rows-table .ant-table-tbody > tr.ant-table-row.anb-row-selected > td {
+  background: color-mix(in srgb, var(--anb-primary) 18%, transparent) !important;
 }
 
 /* ردیفی که در حال جابه‌جایی روی آن هستیم */
 .anb-sortable-table .ant-table-tbody > tr.anb-drag-over > td {
-  border-top: 2px solid #2563eb;
-  border-bottom: 2px solid #2563eb;
+  border-top: 2px solid var(--anb-primary);
+  border-bottom: 2px solid var(--anb-primary);
 }
 
 .anb-sortable-table .ant-table-tbody > tr[draggable='true'] {

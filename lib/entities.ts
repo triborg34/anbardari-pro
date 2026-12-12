@@ -156,6 +156,13 @@ export const ENTITIES: Record<string, EntityDef> = {
       if (f.group_id) { where.push('g.id = ?'); params.push(Number(f.group_id)); }
       // جستجو در نام، کد، بارکد، سریال و «شرح کالا»
       const s = searchable(f.q, ['p.name', 'p.code', 'p.barcode', 'p.serial', 'p.description']);
+      /** ترتیب: 'code' بر اساس کد کالا (عددی)، در غیر این صورت ترتیب دستی (Drag & Drop) */
+      const byCode = String(f.sort || '') === 'code';
+      const order = byCode
+        ? `ORDER BY (p.code IS NULL OR p.code = ''),
+                   CASE WHEN p.code GLOB '[0-9]*' THEN 0 ELSE 1 END,
+                   LENGTH(p.code), p.code COLLATE NOCASE, p.name`
+        : 'ORDER BY COALESCE(p.sort_order, 0), p.name';
       return {
         sql: `SELECT p.*, s.name AS subgroup_name, g.id AS group_id, g.name AS group_name,
                      u.name AS unit_name,
@@ -166,7 +173,7 @@ export const ENTITIES: Record<string, EntityDef> = {
               LEFT JOIN product_groups g ON g.id = s.group_id
               LEFT JOIN units u ON u.id = p.unit_id
               WHERE ${where.join(' AND ')} ${s.clause}
-              ORDER BY COALESCE(p.sort_order, 0), p.name`,
+              ${order}`,
         params: [...params, ...s.params],
       };
     },

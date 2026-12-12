@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
   is_admin INTEGER NOT NULL DEFAULT 0,
   permissions TEXT NOT NULL DEFAULT '[]',
   active INTEGER NOT NULL DEFAULT 1,
+  theme_mode TEXT NOT NULL DEFAULT 'light',   -- 'light' | 'dark'
+  theme_color TEXT NOT NULL DEFAULT '',       -- رنگ دلخواه کاربر (خالی = رنگ پیش‌فرض سیستم)
   created_at TEXT NOT NULL
 );
 

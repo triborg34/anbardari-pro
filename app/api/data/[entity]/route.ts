@@ -4,6 +4,8 @@ import { all, one, run } from '@/lib/db';
 import { entityFor } from '@/lib/entities';
 import { requireUser, logAudit } from '@/lib/auth';
 import { fail, ok } from '@/lib/api';
+import { assignCode, rememberCodeSeq } from '@/lib/productCode';
+import { getSetting } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,6 +90,19 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       for (const w of whs) {
         run('INSERT OR IGNORE INTO warehouse_items (warehouse_id, product_id) VALUES (?,?)', w.id, id);
       }
+      // کد کالا: اگر خالی بماند و تولید خودکار فعال باشد، از الگوی تنظیمات ساخته می‌شود.
+      // کد تکراری هم بازتولید می‌شود تا دو کالا کد یکسان نگیرند.
+      const noCode = data.code === undefined || data.code === null || String(data.code).trim() === '';
+      const duplicate = !noCode && !!one('SELECT id FROM products WHERE code = ? AND id <> ?', String(data.code).trim(), id);
+      if (noCode && getSetting('product_code_auto', '1') === '1') {
+        const code = assignCode(id);
+        if (code) data.code = code;
+      } else if (duplicate) {
+        const code = assignCode(id);
+        if (code) data.code = code;
+      } else if (!noCode) {
+        rememberCodeSeq(String(data.code));
+      }
     }
 
     logAudit(user, 'درج رکورد', def.module, `${entity}: ${data.name || data.username || id}`);
@@ -119,6 +134,13 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     if (entity === 'products' && data.has_price !== undefined) {
       data.has_price = data.has_price ? 1 : 0;
       if (data.has_price === 0) data.price = 0;
+    }
+    if (entity === 'products' && data.code !== undefined && String(data.code).trim() !== '') {
+      // کد تکراری در ویرایش پذیرفته نمی‌شود و شمارندهٔ کدها هم‌گام می‌ماند
+      if (one('SELECT id FROM products WHERE code = ? AND id <> ?', String(data.code).trim(), id)) {
+        return fail('این کد کالا قبلاً استفاده شده است');
+      }
+      rememberCodeSeq(String(data.code));
     }
 
     const cols = Object.keys(data);

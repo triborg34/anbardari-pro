@@ -45,6 +45,7 @@ export default function SettingsPage() {
       print_show_background: d.settings?.print_show_background === '1',
       proforma_show_signatures: d.settings?.proforma_show_signatures !== '0',
       theme_dark: d.settings?.theme_dark === '1',
+      product_code_auto: d.settings?.product_code_auto !== '0',
       sms_enabled: d.settings?.sms_enabled === '1',
     });
   }
@@ -323,6 +324,26 @@ export default function SettingsPage() {
                     در الگو از <Text code>[N4]</Text> برای شماره ترتیبی (۴ رقم)، <Text code>[Y]</Text> سال، <Text code>[M]</Text> ماه و{' '}
                     <Text code>[D]</Text> روز استفاده کنید. مثال: <Text code>S[N4]</Text> → S0001
                   </Paragraph>
+                  <Divider orientation="right" style={{ fontSize: 12 }}>کد خودکار کالا</Divider>
+                  <Paragraph className="anb-muted" style={{ fontSize: 12 }}>
+                    کد کالا هنگام ثبت کالای جدید (اگر خالی بماند) خودکار ساخته می‌شود. مثال: الگوی{' '}
+                    <Text code>[N3]</Text> کدهای <Text code>001</Text>، <Text code>002</Text>، … و الگوی{' '}
+                    <Text code>00[N1]</Text> کدهای <Text code>001</Text>، <Text code>002</Text> می‌سازد.
+                  </Paragraph>
+                  <Row gutter={12}>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="product_code_pattern" label="الگوی کد کالا" tooltip="[N3] = شماره ترتیبی ۳ رقمی، [Y] سال، [M] ماه، [D] روز">
+                        <Input placeholder="[N3]" />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="product_code_auto" label="تولید خودکار کد کالا" valuePropName="checked"
+                        tooltip="اگر روشن باشد، برای کالای بدون کد به‌صورت خودکار کد ساخته می‌شود">
+                        <Switch checkedChildren="بله" unCheckedChildren="خیر" />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  <Divider orientation="right" style={{ fontSize: 12 }}>شماره اسناد</Divider>
                   <Row gutter={12}>
                     {Object.values(DOC_TYPES).map((d) => (
                       <Col xs={24} md={8} key={d.key}>

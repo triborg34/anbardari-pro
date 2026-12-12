@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Layout, Menu, Avatar, Dropdown, Button, Tag, Space, Modal, Form, Input, message, Tooltip, Drawer,
+  Layout, Menu, Avatar, Dropdown, Button, Tag, Space, Modal, Form, Input, message, Tooltip, Drawer, Popover, Segmented,
 } from 'antd';
 import {
   AppstoreOutlined, TeamOutlined, ShopOutlined, InboxOutlined, UnorderedListOutlined,
@@ -13,8 +13,10 @@ import {
   BarChartOutlined, ShopOutlined as ShopIcon, ToolOutlined, TagsOutlined, PartitionOutlined,
   ArrowLeftOutlined, MenuOutlined, ScanOutlined, DashboardOutlined, ImportOutlined, ApartmentOutlined,
   FireOutlined, CloudDownloadOutlined, InboxOutlined as Inbox, ExportOutlined, ShoppingCartOutlined,
-  FileDoneOutlined,
+  FileDoneOutlined, BgColorsOutlined, SunOutlined, MoonOutlined, CheckOutlined,
 } from '@ant-design/icons';
+import { useThemePref } from '@/components/Providers';
+import { THEME_COLORS } from '@/lib/theme';
 import ProformaCartBadge from '@/components/ProformaCartBadge';
 import { formatJalaliLong } from '@/lib/format';
 import GlobalSearch from '@/components/GlobalSearch';
@@ -97,7 +99,81 @@ export type ShellUser = {
   full_name: string;
   is_admin: boolean;
   permissions: string[];
+  theme_mode?: string;
+  theme_color?: string;
 };
+
+/**
+ * تعویض پوستهٔ همین کاربر: روشن/تیره + رنگ اصلی.
+ * انتخاب بلافاصله روی همین دستگاه اعمال و برای همین کاربر در سرور ذخیره می‌شود.
+ */
+function ThemeSwitcher() {
+  const { mode, color, userColor, setTheme, saving } = useThemePref();
+  const [busy, setBusy] = React.useState(false);
+
+  const pick = async (patch: { mode?: 'light' | 'dark'; color?: string }) => {
+    setBusy(true);
+    try { await setTheme(patch); } finally { setBusy(false); }
+  };
+
+  const content = (
+    <div style={{ width: 236 }}>
+      <Segmented
+        block
+        value={mode}
+        disabled={busy || saving}
+        onChange={(v) => pick({ mode: v as 'light' | 'dark' })}
+        options={[
+          { label: 'روشن', value: 'light', icon: <SunOutlined /> },
+          { label: 'تیره', value: 'dark', icon: <MoonOutlined /> },
+        ]}
+      />
+      <div style={{ marginTop: 10, fontSize: 12, opacity: 0.75 }}>رنگ اصلی</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        {THEME_COLORS.map((c) => (
+          <Tooltip key={c.value} title={c.label}>
+            <span
+              onClick={() => pick({ color: c.value })}
+              style={{
+                width: 26,
+                height: 26,
+                borderRadius: 8,
+                background: c.value,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#fff',
+                fontSize: 12,
+                border: color === c.value ? '2px solid currentColor' : '1px solid rgba(0,0,0,.12)',
+                outline: color === c.value ? `2px solid ${c.value}` : 'none',
+                outlineOffset: 1,
+              }}
+            >
+              {color === c.value ? <CheckOutlined /> : null}
+            </span>
+          </Tooltip>
+        ))}
+        {userColor ? (
+          <Button size="small" type="text" onClick={() => pick({ color: '' })}>پیش‌فرض</Button>
+        ) : null}
+      </div>
+      <div style={{ marginTop: 8, fontSize: 11, opacity: 0.6 }}>
+        این انتخاب برای حساب شما ذخیره می‌شود.
+      </div>
+    </div>
+  );
+
+  return (
+    <Popover content={content} title="پوسته" trigger="click" placement="bottomLeft">
+      <Tooltip title="تغییر پوسته (روشن/تیره و رنگ)">
+        <Button type="text" loading={busy || saving} icon={<BgColorsOutlined />}>
+          {mode === 'dark' ? <MoonOutlined /> : <SunOutlined />}
+        </Button>
+      </Tooltip>
+    </Popover>
+  );
+}
 
 export default function AppShell({
   user,
@@ -216,6 +292,7 @@ export default function AppShell({
             {(user.is_admin || user.permissions.includes('manager') || user.permissions.includes('proformas')) && (
               <GlobalSearch canAddToProforma={user.is_admin || user.permissions.includes('proformas')} />
             )}
+            <ThemeSwitcher />
             <span className="anb-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</span>
             <Dropdown
               menu={{

@@ -13,6 +13,10 @@ export type SessionUser = {
   full_name: string;
   is_admin: boolean;
   permissions: string[];
+  /** پوستهٔ کاربر: 'light' | 'dark' */
+  theme_mode: string;
+  /** رنگ دلخواه کاربر؛ خالی یعنی رنگ پیش‌فرض سیستم */
+  theme_color: string;
 };
 
 export { MODULES, MODULE_KEYS } from './modules';
@@ -30,6 +34,8 @@ export function toSession(row: any): SessionUser {
     full_name: row.full_name || row.username,
     is_admin: !!row.is_admin,
     permissions: perms,
+    theme_mode: row.theme_mode === 'dark' ? 'dark' : 'light',
+    theme_color: typeof row.theme_color === 'string' ? row.theme_color : '',
   };
 }
 

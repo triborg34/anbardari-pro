@@ -11,3 +11,6 @@ server.config.json
 # build artifacts
 tsconfig.tsbuildinfo
 .tmp-ref/
+
+# screenshots (local checks)
+shots/

@@ -52,6 +52,9 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   theme_color: '#2563eb',
   theme_dark: '0',
   show_search: '1',
+  // الگوی کد خودکار کالا؛ [N3] = شماره ترتیبی ۳ رقمی → 001, 002, …
+  product_code_pattern: '[N3]',
+  product_code_auto: '1',
   font_family: 'Vazirmatn',
   toolbar_size: 'large',
   network_mode: 'server',
@@ -156,6 +159,17 @@ function migrate(db: Database.Database) {
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_psg_group ON product_subgroups(group_id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_psg_parent ON product_subgroups(parent_id)');
+
+  // ── پوستهٔ کاربری: هر کاربر حالت روشن/تیره و رنگ دلخواه خودش را دارد ──
+  const userCols = (db.prepare('PRAGMA table_info(users)').all() as any[]).map((c) => String(c.name));
+  if (!userCols.includes('theme_mode')) {
+    db.exec("ALTER TABLE users ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'light'");
+    console.log('[db] added users.theme_mode');
+  }
+  if (!userCols.includes('theme_color')) {
+    db.exec("ALTER TABLE users ADD COLUMN theme_color TEXT NOT NULL DEFAULT ''");
+    console.log('[db] added users.theme_color');
+  }
 
   // پانویس قدیمی که تاریخ اعتبار را نشان نمی‌داد → نسخهٔ دارای متغیر تاریخ
   db.exec(
