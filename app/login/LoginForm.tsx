@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Button, Card, Checkbox, Form, Input, Typography, Alert, Space, Divider } from 'antd';
-import { LockOutlined, UserOutlined, InboxOutlined, SafetyOutlined } from '@ant-design/icons';
+import { Button, Card, Checkbox, Form, Input, Typography, Alert, Space } from 'antd';
+import { LockOutlined, UserOutlined, InboxOutlined } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
 import { faNum } from '@/lib/format';
 
@@ -159,16 +159,6 @@ export default function LoginForm({ branding }: { branding: LoginBranding }) {
               ورود به سیستم
             </Button>
           </Form>
-
-          <Divider style={{ margin: '16px 0 10px' }} />
-          <Space direction="vertical" size={2} style={{ width: '100%' }}>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              کاربر پیش‌فرض: <b>admin</b> — رمز: <b>admin</b>
-            </Text>
-            <Text type="secondary" style={{ fontSize: 11 }}>
-              <SafetyOutlined /> این نرم‌افزار تحت شبکه اجرا می‌شود؛ از هر رایانه در شبکه با آدرس سرور قابل دسترسی است.
-            </Text>
-          </Space>
         </Card>
       </div>
     </div>
