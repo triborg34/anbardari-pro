@@ -81,8 +81,13 @@ export async function GET(req: NextRequest) {
     // فهرست: فایل‌های واقعی پوشهٔ backup + تاریخچهٔ ثبت‌شده در پایگاه داده
     ensureDir();
     const history = all<any>('SELECT * FROM backups ORDER BY id DESC LIMIT 500');
+    // نوع هر فایل از رکوردی خوانده می‌شود که خود فایل را ساخته (backup/upload)،
+    // نه از رکوردهای بعدی مثل restore/delete که همین نام را دارند
     const byFile = new Map<string, any>();
-    for (const h of history) if (!byFile.has(h.file)) byFile.set(h.file, h);
+    for (const h of history) {
+      if (h.action !== 'backup' && h.action !== 'upload') continue;
+      if (!byFile.has(h.file)) byFile.set(h.file, h);
+    }
 
     const rows = fs
       .readdirSync(BACKUP_DIR)
@@ -112,6 +117,37 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser('backup');
+    const contentType = req.headers.get('content-type') || '';
+
+    // بارگذاری فایل زیپ پشتیبان از کامپیوتر کاربر (برای بازیابی نسخه‌ای که قبلاً دانلود شده)
+    if (contentType.includes('multipart/form-data')) {
+      const form = await req.formData();
+      const f = form.get('file');
+      if (!(f instanceof File)) return fail('فایلی انتخاب نشده است');
+      if (!/\.zip$/i.test(f.name || '')) return fail('فقط فایل zip پشتیبان پذیرفته می‌شود');
+      if (f.size > 300 * 1024 * 1024) return fail('حجم فایل بیشتر از ۳۰۰ مگابایت است');
+      const buf = Buffer.from(await f.arrayBuffer());
+
+      let valid = false;
+      try {
+        const check = new AdmZip(buf);
+        valid = check
+          .getEntries()
+          .some((e) => !e.isDirectory && /\.(db|sqlite|sqlite3)$/i.test(e.entryName));
+      } catch {
+        valid = false;
+      }
+      if (!valid) return fail('این فایل زیپ معتبر نیست (پایگاه داده‌ای داخل آن نیست)');
+
+      ensureDir();
+      const tail = path.basename(f.name).replace(/[^\w.\-\u0600-\u06FF]+/g, '_').slice(-60);
+      const name = `EasyInventory_${stamp()}_A_upload_${tail}`;
+      fs.writeFileSync(path.join(BACKUP_DIR, name), buf);
+      logBackup('upload', name, 'upload', buf.length, user.username);
+      logAudit(user, 'بارگذاری فایل پشتیبان', 'backup', `${name} (${buf.length} بایت)`);
+      return ok({ file: name, size: buf.length });
+    }
+
     const body = await req.json();
     const action = String(body?.action || '');
 
