@@ -468,3 +468,16 @@ body.paper-thermal @page {
 .anb-sg-parent {
   font-weight: 600;
 }
+
+/* ---------- سلکتهای غیرفعال: کادر خاکستری کم‌رنگ ---------- */
+/* در حالت غیرفعال، دراپداونها بدون مرز دیده نمیشدند و کاربر نمیفهمید کادر هستند */
+.ant-select-disabled .ant-select-selector,
+.ant-select.ant-select-disabled .ant-selector {
+  border: 1px solid var(--anb-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme='dark'] .ant-select-disabled .ant-select-selector,
+html[data-theme='dark'] .ant-select.ant-select-disabled .ant-selector {
+  border-color: var(--anb-border) !important;
+}
