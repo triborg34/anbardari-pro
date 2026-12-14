@@ -89,9 +89,8 @@ export async function POST(req: NextRequest) {
           new Date().toISOString()
         );
         const pid = Number(info.lastInsertRowid);
-        for (const w of all<any>('SELECT id FROM warehouses')) {
-          run('INSERT OR IGNORE INTO warehouse_items (warehouse_id, product_id) VALUES (?,?)', w.id, pid);
-        }
+        // کالاهای واردشده از اکسل به هیچ انباری خودکار اضافه نمیشوند؛
+        // از فرم کالا یا صفحهٔ «کالاهای انبار» به انبار دلخواه اضافه کنید
         added++;
       }
       logAudit(user, 'ورود گروهی کالاها از اکسل', 'products', `${added} رکورد`);

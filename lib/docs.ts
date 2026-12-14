@@ -152,8 +152,14 @@ function writeDocumentBody(docId: number, input: DocInput, number: string) {
     insItem.run(docId, it.product_id, qty, Number(it.price || 0), it.note || '');
   }
 
+  const ensureWhItem = getDbRef().prepare(
+    'INSERT OR IGNORE INTO warehouse_items (warehouse_id, product_id) VALUES (?,?)'
+  );
+
   const push = (pid: number, whId: number | null, qtyIn: number, qtyOut: number, note = '') => {
     if (!whId) throw new HttpError(400, 'انبار انتخاب نشده است');
+    // اگر کالا هنوز ردیفی در این انبار ندارد، خودکار ساخته می‌شود تا در صفحات موجودی دیده شود
+    ensureWhItem.run(whId, pid);
     insMov.run(docId, input.type, number, input.date, pid, whId, qtyIn, qtyOut, input.person_id || null, note);
   };
 

@@ -85,13 +85,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       ...cols.map((c) => data[c])
     );
     const id = Number(info.lastInsertRowid);
-
-    if (entity === 'products') {
-      const whs = all<any>('SELECT id FROM warehouses');
-      for (const w of whs) {
-        run('INSERT OR IGNORE INTO warehouse_items (warehouse_id, product_id) VALUES (?,?)', w.id, id);
-      }
-    }
+    // کالا دیگر خودکار در همهٔ انبارها ساخته نمیشود؛
+    // فقط انبارهایی که کاربر در فرم انتخاب کند ردیف انبار میگیرند
 
     // کد خودکار گروه کالا: اگر کد خالی باشد و تولید خودکار روشن باشد، از الگوی تنظیمات ساخته می‌شود
     if (entity === 'product_groups') {

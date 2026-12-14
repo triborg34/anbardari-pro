@@ -203,6 +203,19 @@ function migrate(db: Database.Database) {
     console.log('[db] added users.theme_color');
   }
 
+  // ── کالاها دیگر در همهٔ انبارها وجود ندارند ──
+  // ردیفهای انبار که هیچ اطلاعاتی ندارند (موجودی/حداقل/حداکثر صفر، بدون قفسه و بدون گردش)
+  // حذف میشوند تا کالا فقط در انبارهایی که واقعاً به آن اضافه شده دیده شود
+  db.exec(
+    `DELETE FROM warehouse_items
+     WHERE COALESCE(initial_qty,0) = 0 AND COALESCE(min_qty,0) = 0 AND COALESCE(max_qty,0) = 0
+       AND COALESCE(location,'') = ''
+       AND NOT EXISTS (
+         SELECT 1 FROM movements m
+         WHERE m.product_id = warehouse_items.product_id AND m.warehouse_id = warehouse_items.warehouse_id
+       )`
+  );
+
   // پانویس قدیمی که تاریخ اعتبار را نشان نمی‌داد → نسخهٔ دارای متغیر تاریخ
   db.exec(
     `UPDATE settings SET value = 'این فاکتور تا تاریخ {valid_until} معتبر است و پس از تأیید خریدار قابل تبدیل به فاکتور رسمی می‌باشد.'
