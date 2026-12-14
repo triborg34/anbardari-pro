@@ -1,0 +1,328 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert, Button, Card, Empty, Input, Popconfirm, Space, Table, Tag, Tooltip, message,
+} from 'antd';
+import {
+  CloudDownloadOutlined, CloudUploadOutlined, DatabaseOutlined, DeleteOutlined,
+  HistoryOutlined, ReloadOutlined, SaveOutlined, SwapOutlined,
+} from '@ant-design/icons';
+import JalaliDate from '@/components/JalaliDate';
+import { apiGet, apiSend, downloadUrl } from '@/lib/client';
+import { faNum, formatJalali } from '@/lib/format';
+import { useScrollRestore } from '@/lib/pageState';
+
+type BackupRow = {
+  file: string;
+  size: number;
+  created_at: string;
+  kind: string;
+  user: string;
+};
+
+const KIND_LABEL: Record<string, string> = {
+  manual: 'دستی',
+  auto: 'خودکار',
+  before_restore: 'قبل از بازیابی',
+  safety: 'ایمن',
+};
+
+function sizeText(bytes: number) {
+  const n = Number(bytes || 0);
+  if (n >= 1024 * 1024) return `${faNum((n / (1024 * 1024)).toFixed(1))} مگابایت`;
+  if (n >= 1024) return `${faNum((n / 1024).toFixed(1))} کیلوبایت`;
+  return `${faNum(n)} بایت`;
+}
+
+export default function BackupPage() {
+  const [msg, ctx] = message.useMessage();
+  const [rows, setRows] = useState<BackupRow[]>([]);
+  const [dir, setDir] = useState('');
+  const [totalSize, setTotalSize] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [label, setLabel] = useState('');
+  const [fiscalEnd, setFiscalEnd] = useState('');
+  const [clearLevel, setClearLevel] = useState<1 | 2 | 3>(1);
+  useScrollRestore('backup');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const d = await apiGet<{ rows: BackupRow[]; totalSize: number; dir: string }>('/api/backup');
+      setRows(d.rows || []);
+      setTotalSize(Number(d.totalSize || 0));
+      setDir(d.dir || '');
+    } catch (e: any) {
+      msg.error(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function createBackup() {
+    setBusy('create');
+    try {
+      const r = await apiSend<{ file: string }>('/api/backup', 'POST', { action: 'create', label });
+      msg.success(`نسخهٔ پشتیبان ساخته شد: ${r.file}`);
+      setLabel('');
+      await load();
+    } catch (e: any) {
+      msg.error(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function remove(file: string) {
+    setBusy('delete:' + file);
+    try {
+      await apiSend('/api/backup', 'POST', { action: 'delete', file });
+      msg.success('نسخهٔ پشتیبان حذف شد');
+      await load();
+    } catch (e: any) {
+      msg.error(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function restore(file: string) {
+    setBusy('restore:' + file);
+    try {
+      const r = await apiSend<{ restored: string; safety: string }>('/api/backup', 'POST', {
+        action: 'restore',
+        file,
+      });
+      msg.success(`بازیابی انجام شد: ${r.restored}`);
+      await load();
+    } catch (e: any) {
+      msg.error(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function maintenance(action: string, extra: Record<string, any> = {}, text = 'انجام شد') {
+    setBusy(action);
+    try {
+      await apiSend('/api/maintenance', 'POST', { action, ...extra });
+      msg.success(text);
+      await load();
+    } catch (e: any) {
+      msg.error(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  const columns = [
+    {
+      title: 'فایل',
+      dataIndex: 'file',
+      render: (v: string) => (
+        <Space size={6}>
+          <DatabaseOutlined style={{ color: 'var(--anb-muted)' }} />
+          <span style={{ wordBreak: 'break-all' }}>{v}</span>
+        </Space>
+      ),
+    },
+    {
+      title: 'نوع',
+      dataIndex: 'kind',
+      width: 120,
+      render: (v: string) => (
+        <Tag color={v === 'auto' ? 'blue' : v === 'before_restore' ? 'orange' : 'default'}>
+          {KIND_LABEL[v] || v}
+        </Tag>
+      ),
+    },
+    {
+      title: 'حجم',
+      dataIndex: 'size',
+      width: 130,
+      align: 'left' as const,
+      render: (v: number) => sizeText(v),
+    },
+    {
+      title: 'تاریخ ساخت',
+      dataIndex: 'created_at',
+      width: 190,
+      render: (v: string) => (v ? formatJalali(v) : '—'),
+    },
+    { title: 'کاربر', dataIndex: 'user', width: 120, render: (v: string) => v || '—' },
+    {
+      title: 'عملیات',
+      width: 210,
+      render: (_: any, r: BackupRow) => (
+        <Space size={4}>
+          <Tooltip title="دانلود">
+            <Button
+              size="small"
+              icon={<CloudDownloadOutlined />}
+              onClick={() => downloadUrl(`/api/backup?download=${encodeURIComponent(r.file)}`)}
+            />
+          </Tooltip>
+          <Popconfirm
+            title="بازیابی این نسخه؟"
+            description="اطلاعات فعلی با این نسخه جایگزین می‌شود. پیش از بازیابی، یک نسخهٔ ایمن خودکار ساخته می‌شود."
+            okText="بازیابی"
+            cancelText="انصراف"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => restore(r.file)}
+          >
+            <Tooltip title="بازیابی">
+              <Button size="small" danger icon={<HistoryOutlined />} loading={busy === 'restore:' + r.file} />
+            </Tooltip>
+          </Popconfirm>
+          <Popconfirm
+            title="حذف این فایل پشتیبان؟"
+            okText="حذف"
+            cancelText="انصراف"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => remove(r.file)}
+          >
+            <Tooltip title="حذف">
+              <Button size="small" danger icon={<DeleteOutlined />} loading={busy === 'delete:' + r.file} />
+            </Tooltip>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      {ctx}
+      <div className="anb-page-title">
+        <div>
+          <h2>پشتیبان‌گیری و نگهداری</h2>
+          <div className="anb-muted">
+            ساخت، دانلود، بازیابی و حذف نسخه‌های پشتیبان پایگاه داده، به‌همراه ابزارهای نگهداری
+          </div>
+        </div>
+        <Space>
+          <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
+            بازخوانی
+          </Button>
+        </Space>
+      </div>
+
+      <Card size="small" className="anb-card" style={{ marginBottom: 12 }}>
+        <Space wrap size={10}>
+          <Input
+            placeholder="برچسب نسخهٔ پشتیبان (اختیاری) — مثلاً پایان‌ماه"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            style={{ width: 320 }}
+            onPressEnter={createBackup}
+          />
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            onClick={createBackup}
+            loading={busy === 'create'}
+          >
+            ساخت نسخهٔ پشتیبان
+          </Button>
+          <span className="anb-muted">
+            مجموع {faNum(rows.length)} نسخه — {sizeText(totalSize)}
+          </span>
+        </Space>
+        {dir ? (
+          <div className="anb-muted" style={{ marginTop: 8, fontSize: 12, wordBreak: 'break-all' }}>
+            محل نگهداری فایل‌ها روی سرور: <code>{dir}</code>
+          </div>
+        ) : null}
+      </Card>
+
+      <Card size="small" className="anb-card" style={{ marginBottom: 12 }}>
+        <Table
+          size="small"
+          rowKey="file"
+          loading={loading}
+          dataSource={rows}
+          columns={columns as any}
+          pagination={{ pageSize: 20, showSizeChanger: false }}
+          locale={{ emptyText: <Empty description="هنوز نسخهٔ پشتیبانی ساخته نشده است" /> }}
+        />
+      </Card>
+
+      <Card size="small" className="anb-card" title="نگهداری پایگاه داده">
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="عملیات زیر روی داده‌های واقعی انجام می‌شود"
+          description="پیش از «سال مالی جدید» یا «پاک کردن اطلاعات» حتماً یک نسخهٔ پشتیبان بسازید."
+        />
+        <Space wrap size={10} align="start">
+          <Popconfirm
+            title="بهینه‌سازی پایگاه داده (VACUUM)؟"
+            okText="اجرا"
+            cancelText="انصراف"
+            onConfirm={() => maintenance('optimize', {}, 'بهینه‌سازی انجام شد')}
+          >
+            <Button icon={<SwapOutlined />} loading={busy === 'optimize'}>
+              بهینه‌سازی (VACUUM)
+            </Button>
+          </Popconfirm>
+
+          <Space size={6} wrap>
+            <span className="anb-muted">پایان سال مالی تا</span>
+            <JalaliDate value={fiscalEnd} onChange={setFiscalEnd} />
+            <Popconfirm
+              title="سال مالی جدید؟"
+              description="موجودی همهٔ انبارها تا این تاریخ به «موجودی اولیه» منتقل و اسناد قبلی پاک می‌شوند."
+              okText="اجرا"
+              cancelText="انصراف"
+              okButtonProps={{ danger: true }}
+              disabled={!fiscalEnd}
+              onConfirm={() => maintenance('new_fiscal_year', { end_date: fiscalEnd }, 'سال مالی جدید ثبت شد')}
+            >
+              <Button danger icon={<CloudUploadOutlined />} disabled={!fiscalEnd} loading={busy === 'new_fiscal_year'}>
+                سال مالی جدید
+              </Button>
+            </Popconfirm>
+          </Space>
+
+          <Popconfirm
+            title="پاک کردن اطلاعات؟"
+            description={
+              clearLevel === 1
+                ? 'همهٔ اسناد و گردش‌های انبار پاک می‌شوند (تعاریف و کالاها می‌مانند).'
+                : clearLevel === 2
+                  ? 'اسناد + کالاها + گروه‌ها + فرمول‌ها + ردیف‌های انبار پاک می‌شوند.'
+                  : 'همهٔ اطلاعات (کالاها، اشخاص، انبارها، واحدها، اسناد و کاربران به‌جز مدیر اصلی) پاک می‌شود.'
+            }
+            okText="پاک کن"
+            cancelText="انصراف"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => maintenance('clear', { level: clearLevel }, 'اطلاعات پاک شد')}
+          >
+            <Button danger loading={busy === 'clear'}>
+              پاک کردن اطلاعات — سطح {faNum(clearLevel)}
+            </Button>
+          </Popconfirm>
+          <Space.Compact>
+            {([1, 2, 3] as const).map((l) => (
+              <Button
+                key={l}
+                size="small"
+                type={clearLevel === l ? 'primary' : 'default'}
+                onClick={() => setClearLevel(l)}
+              >
+                {l === 1 ? 'انبارگردانی' : l === 2 ? '+ کالاها' : 'همه'}
+              </Button>
+            ))}
+          </Space.Compact>
+        </Space>
+      </Card>
+    </div>
+  );
+}

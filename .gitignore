@@ -3,7 +3,9 @@ next-env.d.ts
 .next
 data/*.db
 data/*.db-*
-backup
+# فقط پوشهٔ پشتیبان‌های ریشه؛ بدون اسلش ابتدایی، هر پوشه‌ای به نام backup
+# (مثل app/(app)/backup و app/api/backup) هم نادیده گرفته می‌شد
+/backup/
 *.log
 .env*
 server.config.json
