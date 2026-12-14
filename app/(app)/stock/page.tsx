@@ -129,7 +129,10 @@ export default function StockPage() {
       <div className="anb-page-title">
         <div>
           <h2>کالاهای انبار</h2>
-          <div className="anb-muted">موجودی هر کالا در انبار انتخابی؛ موجودی اولیه، حداقل، حداکثر و محل قفسه قابل ویرایش است</div>
+          <div className="anb-muted">
+            موجودی هر کالا در انبار انتخابی؛ موجودی اولیه، حداقل و قفسه قابل ویرایش است —
+            «حداکثر» اختیاری است و کنار حداقل به‌صورت hint دیده می‌شود
+          </div>
         </div>
         <Space>
           <Tag color="blue">مجموع موجودی: {faNum(num(totals.stock))}</Tag>
@@ -190,8 +193,24 @@ export default function StockPage() {
               return <Tag color={low ? 'red' : Number(v) > 0 ? 'green' : 'default'}>{faNum(num(v))}</Tag>;
             },
           },
-          { title: 'حداقل', dataIndex: 'min_qty', width: 80, render: (v: any) => faNum(num(v)) },
-          { title: 'حداکثر', dataIndex: 'max_qty', width: 80, render: (v: any) => faNum(num(v)) },
+          {
+            // «حداکثر» به‌صورت hint کنار حداقل نشان داده می‌شود (ستون جدا حذف شد)
+            title: 'حداقل',
+            dataIndex: 'min_qty',
+            width: 140,
+            render: (v: any, r: any) => (
+              <Tooltip title={Number(r.max_qty) > 0 ? `حداکثر موجودی: ${faNum(num(r.max_qty))}` : 'حداکثر موجودی تنظیم نشده'}>
+                <span>
+                  {faNum(num(v))}
+                  {Number(r.max_qty) > 0 ? (
+                    <span className="anb-muted" style={{ fontSize: 11, marginInlineStart: 4 }}>
+                      (حداکثر: {faNum(num(r.max_qty))})
+                    </span>
+                  ) : null}
+                </span>
+              </Tooltip>
+            ),
+          },
           { title: 'قفسه', dataIndex: 'location', width: 100 },
           {
             title: '', key: 'ops', width: canProforma ? 84 : 50,

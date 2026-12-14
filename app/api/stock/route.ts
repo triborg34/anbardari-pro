@@ -15,7 +15,9 @@ export async function GET(req: NextRequest) {
     // warehouse_id = 0 یعنی «همهٔ انبارها» → فیلتر انبار اعمال نشود
     const allWarehouses = String(f.warehouse_id) === '0' || String(f.warehouse_id) === 'all';
     if (allWarehouses) delete f.warehouse_id;
-    if (!f.warehouse_id && !allWarehouses) {
+    // برای یک کالای مشخص، همهٔ انبارها برگردد (فرم ویرایش کالا به همهٔ ردیف‌ها نیاز دارد)
+    if (f.product_id) delete f.warehouse_id;
+    if (!f.warehouse_id && !allWarehouses && !f.product_id) {
       const first = all<any>('SELECT id FROM warehouses ORDER BY id LIMIT 1')[0];
       if (first) f.warehouse_id = first.id;
     }

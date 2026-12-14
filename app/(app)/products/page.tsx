@@ -964,7 +964,7 @@ export default function ProductsPage() {
           {whDraft.map((w, i) => (
             <div
               key={i}
-              style={{ display: 'grid', gridTemplateColumns: '1.4fr .8fr .7fr .7fr 1fr auto', gap: 6, marginBottom: 6 }}
+              style={{ display: 'grid', gridTemplateColumns: '1.4fr .8fr .7fr 1fr auto', gap: 6, marginBottom: 6 }}
             >
               <Select
                 showSearch
@@ -988,13 +988,8 @@ export default function ProductsPage() {
                 value={w.min_qty}
                 onChange={(v) => patchWhRow(i, { min_qty: Number(v) || 0 })}
               />
-              <InputNumber
-                min={0}
-                style={{ width: '100%' }}
-                placeholder="حداکثر"
-                value={w.max_qty}
-                onChange={(v) => patchWhRow(i, { max_qty: Number(v) || 0 })}
-              />
+              {/* «حداکثر» از فرم حذف شد و به‌صورت hint در «کالاهای انبار» نشان داده می‌شود؛
+                  مقدار قبلی حفظ می‌شود تا با ذخیره از بین نرود */}
               <Input
                 placeholder="قفسه"
                 value={w.location}
@@ -1016,7 +1011,8 @@ export default function ProductsPage() {
             <span className="anb-muted" style={{ fontSize: 12, marginInlineStart: 8 }}>ابتدا در بخش «انبارها» یک انبار تعریف کنید.</span>
           ) : null}
           <div className="anb-muted" style={{ marginTop: 6 }}>
-            حداقل و حداکثر موجودی هر کالا را می‌توانید بعداً در صفحه «کالاهای انبار» هم تغییر دهید.
+            حداقل موجودی برای هشدار «زیر حداقل» است؛ «حداکثر» اختیاری است و در صفحهٔ «کالاهای انبار»
+            (ستون حداقل و پنجرهٔ ویرایش) دیده و تغییر داده می‌شود.
           </div>
         </Form>
       </Modal>

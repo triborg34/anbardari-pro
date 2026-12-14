@@ -199,8 +199,22 @@ export default function ProductDetailPage() {
               width: 110,
               render: (v: any) => <Tag color={Number(v) > 0 ? 'green' : 'default'}>{faNum(v || 0)}</Tag>,
             },
-            { title: 'حداقل', dataIndex: 'min_qty', width: 80, render: (v: any) => faNum(v || 0) },
-            { title: 'حداکثر', dataIndex: 'max_qty', width: 80, render: (v: any) => faNum(v || 0) },
+            {
+              // «حداکثر» به‌صورت hint کنار حداقل نمایش داده می‌شود (ستون جدا حذف شد)
+              title: 'حداقل',
+              dataIndex: 'min_qty',
+              width: 130,
+              render: (v: any, r: any) => (
+                <span>
+                  {faNum(v || 0)}
+                  {Number(r.max_qty) > 0 ? (
+                    <span className="anb-muted" style={{ fontSize: 11, marginInlineStart: 4 }}>
+                      (حداکثر: {faNum(r.max_qty)})
+                    </span>
+                  ) : null}
+                </span>
+              ),
+            },
             { title: 'قفسه', dataIndex: 'location', width: 110, render: (v: any) => v || '—' },
           ]}
         />
