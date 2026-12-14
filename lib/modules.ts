@@ -31,6 +31,7 @@ export const MODULE_KEYS = MODULES.map((m) => m.key);
 /** برچسب بخش‌های غیرماژولی که در تاریخچهٔ عملیات ثبت می‌شوند */
 const EXTRA_LABELS: Record<string, string> = {
   auth: 'ورود و خروج کاربران',
+  guide: 'آموزش سیستم',
 };
 
 export function moduleLabel(key: string) {

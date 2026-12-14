@@ -13,7 +13,7 @@ import {
   BarChartOutlined, ShopOutlined as ShopIcon, ToolOutlined, TagsOutlined, PartitionOutlined,
   ArrowLeftOutlined, MenuOutlined, ScanOutlined, DashboardOutlined, ImportOutlined, ApartmentOutlined,
   FireOutlined, CloudDownloadOutlined, InboxOutlined as Inbox, ExportOutlined, ShoppingCartOutlined,
-  FileDoneOutlined, BgColorsOutlined, SunOutlined, MoonOutlined, CheckOutlined,
+  FileDoneOutlined, BgColorsOutlined, SunOutlined, MoonOutlined, CheckOutlined, BookOutlined,
 } from '@ant-design/icons';
 import { useThemePref } from '@/components/Providers';
 import { THEME_COLORS } from '@/lib/theme';
@@ -91,6 +91,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
     title: 'امکانات',
     items: [
       { key: '/tools', label: 'ابزارها', icon: <ToolOutlined />, module: 'tools' },
+      { key: '/guide', label: 'آموزش سیستم', icon: <BookOutlined />, module: 'guide' },
     ],
   },
 ];
@@ -208,7 +209,12 @@ export default function AppShell({
 
   const allowed = useMemo(() => {
     const set = new Set<string>();
-    for (const g of NAV) for (const it of g.items) if (user.is_admin || user.permissions.includes(it.module)) set.add(it.key);
+    for (const g of NAV) {
+      for (const it of g.items) {
+        // «آموزش سیستم» راهنماست و برای همهٔ کاربران باز است
+        if (it.module === 'guide' || user.is_admin || user.permissions.includes(it.module)) set.add(it.key);
+      }
+    }
     return set;
   }, [user]);
 
@@ -232,7 +238,8 @@ export default function AppShell({
   const selected = useMemo(() => {
     if (pathname.startsWith('/documents/')) return pathname;
     const match = ['/persons', '/person-groups', '/warehouses', '/units', '/products', '/formulas', '/stock',
-      '/quick-issue', '/proformas', '/reports', '/manager', '/users', '/audit', '/backup', '/settings', '/tools', '/dashboard'].find(
+      '/quick-issue', '/proformas', '/reports', '/manager', '/users', '/audit', '/backup', '/settings', '/tools',
+      '/guide', '/dashboard'].find(
       (p) => pathname === p || pathname.startsWith(p + '/')
     );
     return match || pathname;
