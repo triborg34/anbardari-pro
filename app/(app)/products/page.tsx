@@ -964,10 +964,27 @@ export default function ProductsPage() {
             می‌توانید کالا را در چند انبار تعریف کنید.
           </div>
 
+          {/* سرستون ردیفها تا کاربر بداند هر کادر چیست (موجودی/حداقل) */}
+          {whDraft.length > 0 ? (
+            <div
+              className="anb-muted"
+              style={{
+                display: 'grid', gridTemplateColumns: '1.4fr .8fr .7fr 1fr 32px', gap: 6,
+                marginBottom: 2, fontSize: 12,
+              }}
+            >
+              <span>انبار</span>
+              <span>موجودی</span>
+              <span>حداقل</span>
+              <span>قفسه</span>
+              <span />
+            </div>
+          ) : null}
+
           {whDraft.map((w, i) => (
             <div
               key={i}
-              style={{ display: 'grid', gridTemplateColumns: '1.4fr .8fr .7fr 1fr auto', gap: 6, marginBottom: 6 }}
+              style={{ display: 'grid', gridTemplateColumns: '1.4fr .8fr .7fr 1fr 32px', gap: 6, marginBottom: 6 }}
             >
               <Select
                 showSearch
@@ -1013,10 +1030,6 @@ export default function ProductsPage() {
           {!lookups.warehouses.length ? (
             <span className="anb-muted" style={{ fontSize: 12, marginInlineStart: 8 }}>ابتدا در بخش «انبارها» یک انبار تعریف کنید.</span>
           ) : null}
-          <div className="anb-muted" style={{ marginTop: 6 }}>
-            «حداکثر» اختیاری است و در «کالاهای انبار» کنار «حداقل» به‌صورت hint دیده و از پنجرهٔ ویرایش تغییر می‌کند؛
-            حداقل هم برای هشدار «زیر حداقل» است.
-          </div>
         </Form>
       </Modal>
 
