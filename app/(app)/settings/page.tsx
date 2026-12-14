@@ -375,6 +375,20 @@ export default function SettingsPage() {
                     <Col xs={24} md={8}>
                       <Form.Item name="show_search" label="نمایش کادر جستجو در فهرست‌ها" valuePropName="checked"><Switch /></Form.Item>
                     </Col>
+                    <Col xs={24} md={16}>
+                      <Form.Item
+                        name="production_warehouse_mode"
+                        label="انتخاب انبار در سند تولید کالا"
+                        extra="حالت «یک انبار»: همان انبار برای محصول و مواد اولیه ثبت می‌شود."
+                      >
+                        <Radio.Group
+                          options={[
+                            { value: 'one', label: 'یک انبار برای همهٔ سند' },
+                            { value: 'two', label: 'انبار محصول و انبار مواد اولیه جدا' },
+                          ]}
+                        />
+                      </Form.Item>
+                    </Col>
                   </Row>
                 </Card>
               ),

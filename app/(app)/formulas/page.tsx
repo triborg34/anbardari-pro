@@ -5,7 +5,7 @@ import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip, message } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, AppstoreAddOutlined } from '@ant-design/icons';
 import { apiGet, apiSend } from '@/lib/client';
-import { useLookups } from '@/lib/lookupsClient';
+import { invalidateLookups, useLookups } from '@/lib/lookupsClient';
 import { faNum } from '@/lib/format';
 
 export default function FormulasPage() {
@@ -32,10 +32,12 @@ export default function FormulasPage() {
   async function save() {
     const v = await form.validateFields();
     try {
-      if (modal.row) await apiSend('/api/data/formulas', 'PUT', { ...v, id: modal.row.id, type });
-      else await apiSend('/api/data/formulas', 'POST', { ...v, type });
+      // «مقدار پایه» حذف شد؛ فرمول همیشه برای ۱ عدد محصول تعریف می‌شود
+      if (modal.row) await apiSend('/api/data/formulas', 'PUT', { ...v, qty: 1, id: modal.row.id, type });
+      else await apiSend('/api/data/formulas', 'POST', { ...v, qty: 1, type });
       setModal({ open: false });
       await load();
+      invalidateLookups();
       msg.success('ذخیره شد');
     } catch (e: any) { msg.error(e.message); }
   }
@@ -44,6 +46,7 @@ export default function FormulasPage() {
     try {
       await apiSend(`/api/data/formulas?id=${row.id}`, 'DELETE');
       await load();
+      invalidateLookups();
       msg.success('حذف شد');
     } catch (e: any) { msg.error(e.message); }
   }
@@ -66,6 +69,7 @@ export default function FormulasPage() {
       });
       setItemsModal({ open: false, items: [] });
       await load();
+      invalidateLookups();
       msg.success('اقلام فرمول ذخیره شد');
     } catch (e: any) { msg.error(e.message); }
   }
@@ -75,7 +79,6 @@ export default function FormulasPage() {
   const columns = [
     { title: 'نام فرمول', dataIndex: 'name' },
     { title: 'محصول', dataIndex: 'product_name' },
-    { title: 'مقدار پایه', dataIndex: 'qty', width: 110, render: (v: any) => faNum(v) },
     { title: 'تعداد اجزا', dataIndex: 'item_count', width: 110, render: (v: any) => <Tag>{faNum(v)}</Tag> },
     { title: 'توضیحات', dataIndex: 'note', ellipsis: true },
     {
@@ -125,7 +128,6 @@ export default function FormulasPage() {
           <Form.Item name="product_id" label={type === 'production' ? 'محصول خروجی' : 'محصول ورودی (تجزیه‌شونده)'} rules={[{ required: true }]}>
             <Select showSearch optionFilterProp="label" options={productOptions} />
           </Form.Item>
-          <Form.Item name="qty" label="مقدار پایه فرمول" initialValue={1}><InputNumber style={{ width: '100%' }} min={0.001} /></Form.Item>
           <Form.Item name="note" label="توضیحات"><Input.TextArea rows={2} /></Form.Item>
         </Form>
       </Modal>
@@ -140,7 +142,7 @@ export default function FormulasPage() {
         width={760}
       >
         <div className="anb-muted" style={{ marginBottom: 8 }}>
-          محصول پایه: <b>{itemsModal.formula?.product_name}</b> — مقدار پایه: {faNum(itemsModal.formula?.qty || 1)}
+          محصول پایه: <b>{itemsModal.formula?.product_name}</b> — مقدار اجزا برای ۱ عدد محصول
         </div>
         <Table
           size="small"
@@ -175,7 +177,7 @@ export default function FormulasPage() {
           ]}
         />
         <Button style={{ marginTop: 8 }} icon={<PlusOutlined />}
-          onClick={() => setItemsModal((s) => ({ ...s, items: [...s.items, { key: Date.now(), product_id: undefined, qty: 1 }] }))}>
+          onClick={() => setItemsModal((s) => ({ ...s, items: [...s.items, { key: Date.now(), product_id: undefined, qty: 0 }] }))}>
           افزودن جزء
         </Button>
       </Modal>

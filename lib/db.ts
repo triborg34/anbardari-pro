@@ -58,6 +58,8 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   theme_color: '#2563eb',
   theme_dark: '0',
   show_search: '1',
+  // سند تولید: «one» = یک انبار برای همهٔ سند، «two» = انبار محصول و انبار مواد اولیه جدا
+  production_warehouse_mode: 'one',
   // بارکدخوان USB (HID): فعال بودن + آستانهٔ تشخیص اسکن
   scan_enabled: '1',
   scan_min_len: '4',
@@ -170,6 +172,16 @@ function migrate(db: Database.Database) {
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_psg_group ON product_subgroups(group_id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_psg_parent ON product_subgroups(parent_id)');
+
+  // ── «مقدار پایه» فرمول حذف شد: همهٔ فرمولها برای ۱ عدد محصول نرمال می‌شوند ──
+  // اجزای فرمولهای با پایهٔ غیر ۱ تقسیم بر پایه میشوند تا حاصل تولید دقیقاً همان بماند
+  db.exec(
+    `UPDATE formula_items
+     SET qty = qty / (SELECT f.qty FROM formulas f WHERE f.id = formula_items.formula_id)
+     WHERE (SELECT COALESCE(f.qty,0) FROM formulas f WHERE f.id = formula_items.formula_id) > 0
+       AND (SELECT f.qty FROM formulas f WHERE f.id = formula_items.formula_id) <> 1`
+  );
+  db.exec('UPDATE formulas SET qty = 1 WHERE COALESCE(qty,1) <> 1 OR qty IS NULL');
 
   // ── بارکدخوان: کلیدهای تنظیم برای پایگاه‌های قدیمی هم ساخته شوند ──
   for (const [k, v] of [

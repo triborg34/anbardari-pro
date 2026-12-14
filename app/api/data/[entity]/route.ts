@@ -192,6 +192,14 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     if (entity === 'products') {
       const used = one<any>('SELECT COUNT(*) c FROM document_items WHERE product_id = ?', id);
       if (used && used.c > 0) return fail('این کالا در اسناد استفاده شده و قابل حذف نیست');
+      // فرمولهایی که این کالا محصول پایهٔ آنهاست + اقلام فرمولهایreferencing آن پاک میشوند
+      // تا فرمولهای یتیم با کالای ناموجود در اسناد تولید باقی نمانند
+      const fids = all<any>('SELECT id FROM formulas WHERE product_id = ?', id);
+      for (const f of fids) run('DELETE FROM formula_items WHERE formula_id = ?', f.id);
+      run('DELETE FROM formulas WHERE product_id = ?', id);
+      run('DELETE FROM formula_items WHERE product_id = ?', id);
+      // گردشهای یتیم (اسنادی که حذف شدهاند) هم پاک میشوند
+      run('DELETE FROM movements WHERE product_id = ?', id);
     }
     if (entity === 'product_groups') {
       const subs = all<any>('SELECT id FROM product_subgroups WHERE group_id = ?', id);

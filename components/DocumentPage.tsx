@@ -26,7 +26,7 @@ type Props = { type: string };
 type Item = { key: number; product_id?: number; qty?: number; price?: number; note?: string };
 
 let itemKey = 1;
-const newItem = (): Item => ({ key: itemKey++, qty: 1 });
+const newItem = (): Item => ({ key: itemKey++, qty: 0 });
 
 export default function DocumentPage({ type }: Props) {
   const meta = DOC_TYPES[type];
@@ -74,6 +74,14 @@ export default function DocumentPage({ type }: Props) {
   }
 
   const warehouses = useMemo(() => lookups.warehouses.filter((w: any) => w.active !== 0), [lookups.warehouses]);
+  // حالت انتخاب انبار در سند تولید: «یک انبار» یا «انبار محصول و مواد اولیه جدا» (از تنظیمات)
+  const [prodMode, setProdMode] = useState<'one' | 'two'>('one');
+  useEffect(() => {
+    if (meta.warehouses !== 'production') return;
+    apiGet<any>('/api/settings')
+      .then((d) => setProdMode(d?.settings?.production_warehouse_mode === 'two' ? 'two' : 'one'))
+      .catch(() => {});
+  }, [meta.warehouses]);
   const persons = useMemo(() => lookups.persons.filter((p: any) => !p.suspended), [lookups.persons]);
 
   useEffect(() => {
@@ -106,6 +114,7 @@ export default function DocumentPage({ type }: Props) {
     setItems([newItem()]);
     const initial: any = { date: new Date().toISOString().slice(0, 10) };
     if (meta.warehouses === 'single') initial.warehouse_id = warehouses[0]?.id;
+    if (meta.warehouses === 'production' && prodMode === 'one') initial.warehouse_id = warehouses[0]?.id;
     form.setFieldsValue(initial);
     setOpen(true);
   }
@@ -128,6 +137,9 @@ export default function DocumentPage({ type }: Props) {
         formula_id: doc.formula_id ?? undefined,
         note: doc.note || '',
       });
+      if (meta.warehouses === 'production' && prodMode === 'one') {
+        form.setFieldValue('warehouse_id', doc.product_warehouse_id ?? doc.raw_warehouse_id ?? undefined);
+      }
       setItems(
         (doc.items || []).map((i: any) => ({
           key: itemKey++,
@@ -152,11 +164,16 @@ export default function DocumentPage({ type }: Props) {
     if (!clean.length) return msg.warning('حداقل یک ردیف کالا با مقدار وارد کنید');
     setSaving(true);
     try {
-      const payload = {
+      const payload: any = {
         type,
         ...v,
         items: clean.map((i) => ({ product_id: i.product_id, qty: Number(i.qty), price: Number(i.price || 0), note: i.note || '' })),
       };
+      // حالت «یک انبار»: همان انبار برای محصول و مواد اولیه ثبت می‌شود
+      if (meta.warehouses === 'production' && prodMode === 'one') {
+        payload.product_warehouse_id = v.warehouse_id;
+        payload.raw_warehouse_id = v.warehouse_id;
+      }
       if (editing) {
         await apiSend(`/api/documents/${editing.id}`, 'PUT', payload);
         msg.success('تغییرات سند ذخیره شد');
@@ -231,7 +248,7 @@ export default function DocumentPage({ type }: Props) {
         return copy;
       }
       const base = prev.filter((i) => i.product_id);
-      return [...(base.length ? base : []), { key: itemKey++, product_id: p.id, qty: 1, price: Number(p.price || 0) }];
+      return [...(base.length ? base : []), { key: itemKey++, product_id: p.id, qty: 0, price: Number(p.price || 0) }];
     });
     msg.success(`${p.name} اضافه شد`);
   }
@@ -439,7 +456,14 @@ export default function DocumentPage({ type }: Props) {
                 </Col>
               </>
             )}
-            {meta.warehouses === 'production' && (
+            {meta.warehouses === 'production' && prodMode === 'one' && (
+              <Col span={5}>
+                <Form.Item name="warehouse_id" label="انبار" rules={[{ required: true, message: 'انبار را انتخاب کنید' }]}>
+                  <Select showSearch optionFilterProp="label" options={warehouses.map((w: any) => ({ value: w.id, label: w.name }))} />
+                </Form.Item>
+              </Col>
+            )}
+            {meta.warehouses === 'production' && prodMode === 'two' && (
               <>
                 <Col span={5}>
                   <Form.Item name="product_warehouse_id" label="انبار محصول" rules={[{ required: true }]}>
@@ -463,7 +487,8 @@ export default function DocumentPage({ type }: Props) {
                 options={lookups.formulas.filter((f: any) => f.type === formulaType).map((f: any) => ({ value: f.id, label: f.name }))}
                 onChange={(v) => {
                   const f = lookups.formulas.find((x: any) => x.id === v);
-                  if (f) setItems([{ key: itemKey++, product_id: f.product_id, qty: Number(f.qty || 1), price: 0 }]);
+                  // مقدار تولید را کاربر خودش وارد می‌کند؛ از ۰ شروع می‌شود نه ۱
+                  if (f) setItems([{ key: itemKey++, product_id: f.product_id, qty: 0, price: 0 }]);
                 }}
               />
             </Form.Item>
