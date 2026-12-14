@@ -353,7 +353,7 @@ export default function AppShell({
         <div className="anb-statusbar no-print">
           <span>{clock}</span>
           <span>
-            کاربر جاری: <b>{user.full_name}</b> ({user.username}) — نسخه ۱.۰
+            کاربر جاری: <b>{user.full_name}</b> ({user.username}) — نسخه ۱.۱
           </span>
         </div>
       </Layout>
