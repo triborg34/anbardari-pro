@@ -496,3 +496,22 @@ html[data-theme='dark'] .ant-select .ant-select-selector {
 .ant-select:not(.ant-select-disabled):not(.ant-select-focused):hover .ant-select-selector {
   border-color: var(--anb-popup-border, var(--anb-border)) !important;
 }
+
+/* ---------- کادر دور فیلدهای متنی (هم‌راستا با دراپداونها) ---------- */
+/* ورودیهای متنی، چندخطی، عددی و تقویم هم کادر خاکستری کم‌رنگ استاندارد میگیرند */
+.anb-page input.ant-input,
+.anb-page textarea.ant-input,
+.anb-page .ant-input-affix-wrapper,
+.anb-page .ant-input-number .ant-input-number-input-wrap,
+.anb-page .ant-input-number,
+.ant-picker {
+  border: 1px solid var(--anb-border) !important;
+}
+
+/* هاور: کمی پررنگتر */
+.anb-page input.ant-input:not(:disabled):hover,
+.anb-page .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):hover,
+.anb-page .ant-input-number:not(.ant-input-number-disabled):hover,
+.ant-picker:not(.ant-picker-disabled):hover {
+  border-color: var(--anb-popup-border, var(--anb-border)) !important;
+}
