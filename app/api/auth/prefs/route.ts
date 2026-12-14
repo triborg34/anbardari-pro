@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { requireUser, toSession } from '@/lib/auth';
+import { requireUser, toSession, logAudit } from '@/lib/auth';
 import { one, run } from '@/lib/db';
 import { fail, ok } from '@/lib/api';
 import { normalizeColor, normalizeMode } from '@/lib/theme';
@@ -36,6 +36,13 @@ export async function PUT(req: NextRequest) {
       user.id
     );
     const row = one<any>('SELECT * FROM users WHERE id = ?', user.id);
+    // تغییر پوستهٔ خود کاربر هم در لاگ ثبت می‌شود
+    logAudit(
+      user,
+      'تغییر پوستهٔ کاربری',
+      'settings',
+      `حالت: ${patch.theme_mode ?? user.theme_mode} — رنگ: ${patch.theme_color || 'پیش‌فرض'}`
+    );
     return ok({ theme: { mode: row?.theme_mode || 'light', color: row?.theme_color || '' }, user: row ? toSession(row) : null });
   } catch (e: any) {
     return fail(e.message, e.status || 500);

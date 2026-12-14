@@ -1,6 +1,7 @@
 import { all } from './db';
 import { stockRows } from './stock';
 import { searchClause } from './search';
+import { moduleLabel } from './modules';
 
 export type ReportFilters = {
   from?: string;
@@ -14,6 +15,9 @@ export type ReportFilters = {
   q?: string;
   sort?: string;
   dir?: 'asc' | 'desc';
+  /** فیلترهای تاریخچهٔ عملیات */
+  username?: string;
+  module?: string;
 };
 
 export type Column = { key: string; label: string; align?: 'left' | 'right' | 'center' };
@@ -329,12 +333,20 @@ export const REPORTS: ReportDef[] = [
       const params: any[] = [];
       if (f.from) { where.push('created_at >= ?'); params.push(f.from); }
       if (f.to) { where.push('created_at <= ?'); params.push(f.to + 'T23:59:59'); }
-      if (f.q) { where.push('(username LIKE ? OR detail LIKE ?)'); params.push(`%${f.q}%`, `%${f.q}%`); }
-      return all<any>(
+      if (f.q) {
+        where.push('(username LIKE ? OR detail LIKE ? OR action LIKE ?)');
+        params.push(`%${f.q}%`, `%${f.q}%`, `%${f.q}%`);
+      }
+      // فیلتر کاربر و بخش (ماژول)
+      if (f.username) { where.push('username = ?'); params.push(f.username); }
+      if (f.module) { where.push('module = ?'); params.push(f.module); }
+      const rows = all<any>(
         `SELECT * FROM audit ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
          ORDER BY id DESC LIMIT 2000`,
         ...params
       );
+      // نام فارسی بخش (module) جای کلید خام نمایش داده می‌شود
+      return rows.map((r) => ({ ...r, module: moduleLabel(r.module) || r.module || '' }));
     },
   },
   {

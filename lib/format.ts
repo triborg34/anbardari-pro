@@ -41,6 +41,19 @@ export function formatJalali(iso: string, persian = true): string {
   return persian ? faNum(s) : s;
 }
 
+/** تاریخ و ساعت به شمسی و وقت محلی: «۱۴۰۵/۰۹/۲۳ — ۰۹:۱۵» */
+export function formatDateTime(iso: string, persian = true): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  const { jy, jm, jd } = jalaali.toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  const s = `${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')} — ${hh}:${mm}:${ss}`;
+  return persian ? faNum(s) : s;
+}
+
 export function formatJalaliLong(iso: string): string {
   if (!iso) return '';
   const { jy, jm, jd } = isoToJalali(iso);

@@ -19,9 +19,13 @@ export async function POST(req: NextRequest) {
     const remember = body.remember === true || body.remember === 1 || body.remember === '1';
     await createSession(row.id, remember);
     const user = toSession(row);
-    logAudit(user, 'ورود به سیستم', 'auth', `کاربر ${row.username} وارد شد${remember ? ' (مرا به خاطر داشته باش — ۳۰ روز)' : ''}`);
-    run('INSERT INTO audit (user_id, username, action, module, detail, created_at) VALUES (?,?,?,?,?,?)',
-      user.id, user.username, 'login', 'auth', remember ? 'ورود موفق (نشست ۳۰ روزه)' : 'ورود موفق', new Date().toISOString());
+    // یک رکورد در تاریخچه، با جزئیات کامل (قبلاً دو رکورد تکراری ثبت می‌شد)
+    logAudit(
+      user,
+      'ورود به سیستم',
+      'auth',
+      `کاربر ${row.username} وارد شد${remember ? ' — مرا به خاطر داشته باش (نشست ۳۰ روزه)' : ''}`
+    );
     return ok({ user });
   } catch (e: any) {
     return fail(e.message || 'خطا در ورود', 500);

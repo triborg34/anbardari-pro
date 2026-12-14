@@ -48,6 +48,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       data.created_at = new Date().toISOString();
       if (Array.isArray(data.permissions)) data.permissions = JSON.stringify(data.permissions);
       if (data.is_admin !== undefined) data.is_admin = data.is_admin ? 1 : 0;
+      // سوییچ «فعال» در فرم کاربر مقدار boolean می‌فرستد و SQLite آن را نمی‌پذیرد
+      if (data.active !== undefined) data.active = data.active ? 1 : 0;
       const cols = Object.keys(data);
       const info = run(
         `INSERT INTO users (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
