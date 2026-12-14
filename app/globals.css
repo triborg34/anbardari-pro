@@ -481,3 +481,18 @@ html[data-theme='dark'] .ant-select-disabled .ant-select-selector,
 html[data-theme='dark'] .ant-select.ant-select-disabled .ant-selector {
   border-color: var(--anb-border) !important;
 }
+
+/* ---------- کادر دور همهٔ دراپداونها (حالت عادی) ---------- */
+/* سلکتها بدون مرز رندر میشدند و فقط سفید دیده میشدند؛ حالا کادر کم‌رنگ استاندارد دارند */
+.ant-select .ant-select-selector {
+  border: 1px solid var(--anb-border) !important;
+}
+
+html[data-theme='dark'] .ant-select .ant-select-selector {
+  border-color: var(--anb-border) !important;
+}
+
+/* حالت هاور: مرز کمی پررنگتر تا تعامل دیده شود */
+.ant-select:not(.ant-select-disabled):not(.ant-select-focused):hover .ant-select-selector {
+  border-color: var(--anb-popup-border, var(--anb-border)) !important;
+}
