@@ -39,18 +39,28 @@ export function toSession(row: any): SessionUser {
   };
 }
 
-export async function createSession(userId: number) {
+/** مدت نشست: عادی ۱۲ ساعت، با «مرا به خاطر داشته باش» ۳۰ روز */
+export const SESSION_HOURS = 12;
+export const REMEMBER_DAYS = 30;
+
+/**
+ * ساخت نشست کاربر.
+ * remember=true → کوکی ماندگار ۳۰ روزه (روی همین دستگاه وارد می‌مانید).
+ * remember=false → نشست ۱۲ ساعته مثل قبل.
+ */
+export async function createSession(userId: number, remember = false) {
+  const maxAge = remember ? 60 * 60 * 24 * REMEMBER_DAYS : 60 * 60 * SESSION_HOURS;
   const token = await new SignJWT({ uid: userId })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('12h')
+    .setExpirationTime(remember ? `${REMEMBER_DAYS}d` : `${SESSION_HOURS}h`)
     .sign(SECRET);
   const jar = await cookies();
   jar.set(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    maxAge: 60 * 60 * 12,
+    maxAge,
   });
 }
 

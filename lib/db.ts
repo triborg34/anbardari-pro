@@ -25,6 +25,12 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   company_mobile: '',
   company_address: 'تهران، خیابان آزادی، پلاک ۱',
   company_logo: '',
+  // ── صفحهٔ ورود (قابل تعویض) ──
+  login_logo: '',          // لوگوی صفحهٔ ورود (خای = company_logo)
+  login_bg: '',            // تصویر پس‌زمینهٔ صفحهٔ ورود (blur می‌شود)
+  login_bg_blur: '10',     // میزان بلور پس‌زمینه (px)
+  login_bg_overlay: '0.55',// تیرگی لایهٔ روی تصویر (۰ تا ۱)
+  login_title: '',         // عنوان روی کارت ورود (خای = set_title)
   seller_name: '',
   postal_code: '',
   national_id: '',

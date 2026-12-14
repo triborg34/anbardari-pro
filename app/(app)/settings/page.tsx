@@ -2,9 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  Button, Card, Checkbox, Col, ColorPicker, Divider, Form, Input, InputNumber, Radio, Row, Segmented, Select, Space, Switch, Tabs, Tag, Tooltip, Upload, message, Alert, Typography,
+  Button, Card, Checkbox, Col, ColorPicker, Divider, Form, Input, InputNumber, Radio, Row, Segmented, Select, Slider, Space, Switch, Tabs, Tag, Tooltip, Upload, message, Alert, Typography,
 } from 'antd';
-import { SaveOutlined, UploadOutlined, ReloadOutlined, SunOutlined, MoonOutlined, CheckOutlined } from '@ant-design/icons';
+import {
+  SaveOutlined, UploadOutlined, ReloadOutlined, SunOutlined, MoonOutlined, CheckOutlined,
+  DeleteOutlined, PictureOutlined,
+} from '@ant-design/icons';
 import { useThemePref } from '@/components/Providers';
 import { usePageState, useScrollRestore } from '@/lib/pageState';
 import { THEME_COLORS } from '@/lib/theme';
@@ -111,6 +114,9 @@ export default function SettingsPage() {
       scan_auto_flush: d.settings?.scan_auto_flush === '1',
       group_code_auto: d.settings?.group_code_auto !== '0',
       sms_enabled: d.settings?.sms_enabled === '1',
+      // اسلایدرها عدد می‌خواهند ولی تنظیمات به‌صورت رشته ذخیره می‌شوند
+      login_bg_blur: Number(d.settings?.login_bg_blur ?? 10),
+      login_bg_overlay: Number(d.settings?.login_bg_overlay ?? 0.55),
     });
   }
 
@@ -151,6 +157,25 @@ export default function SettingsPage() {
     return false;
   }
 
+  /** بارگذاری تصویر برای فیلدهای صفحهٔ ورود (لوگو / پس‌زمینه) */
+  function imageUpload(field: 'login_logo' | 'login_bg', file: File) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      form.setFieldValue(field, dataUrl);
+      setSettings((prev) => ({ ...prev, [field]: dataUrl }));
+      msg.success('تصویر بارگذاری شد؛ برای ذخیره دکمهٔ «ذخیره تنظیمات» را بزنید');
+    };
+    reader.readAsDataURL(file);
+    return false;
+  }
+
+  function clearImage(field: 'login_logo' | 'login_bg') {
+    form.setFieldValue(field, '');
+    setSettings((prev) => ({ ...prev, [field]: '' }));
+    msg.success('تصویر برداشته شد؛ برای ذخیره دکمهٔ «ذخیره تنظیمات» را بزنید');
+  }
+
   return (
     <div>
       {ctx}
@@ -174,6 +199,7 @@ export default function SettingsPage() {
               key: 'company',
               label: 'مشخصات شرکت',
               children: (
+                <>
                 <Card size="small" className="anb-card">
                   <Row gutter={12}>
                     <Col xs={24} md={12}>
@@ -223,6 +249,100 @@ export default function SettingsPage() {
                     </Col>
                   </Row>
                 </Card>
+
+                <Card size="small" className="anb-card" title="صفحهٔ ورود (لوگو و پس‌زمینه)" style={{ marginTop: 12 }}>
+                  <Row gutter={12}>
+                    <Col xs={24} md={8}>
+                      <div className="anb-muted" style={{ marginBottom: 6 }}>لوگوی صفحهٔ ورود</div>
+                      <Space wrap>
+                        <Upload
+                          beforeUpload={(f) => imageUpload('login_logo', f as File)}
+                          maxCount={1}
+                          accept="image/*"
+                          showUploadList={false}
+                        >
+                          <Button icon={<UploadOutlined />}>انتخاب لوگو</Button>
+                        </Upload>
+                        {settings.login_logo ? (
+                          <Button icon={<DeleteOutlined />} onClick={() => clearImage('login_logo')}>حذف</Button>
+                        ) : null}
+                      </Space>
+                      <div style={{ marginTop: 8 }}>
+                        {settings.login_logo ? (
+                          <img
+                            src={settings.login_logo}
+                            alt="لوگوی صفحهٔ ورود"
+                            style={{
+                              maxHeight: 56, maxWidth: 180, objectFit: 'contain', padding: 4,
+                              background: '#fff', border: '1px solid var(--anb-border)', borderRadius: 8,
+                            }}
+                          />
+                        ) : (
+                          <span className="anb-muted" style={{ fontSize: 12 }}>
+                            خالی بماند، لوگوی شرکت بالا (و در نبود آن آیکن پیش‌فرض) نمایش داده می‌شود.
+                          </span>
+                        )}
+                      </div>
+                      <Form.Item name="login_logo" noStyle hidden><Input /></Form.Item>
+                    </Col>
+
+                    <Col xs={24} md={8}>
+                      <div className="anb-muted" style={{ marginBottom: 6 }}>تصویر پس‌زمینه (بلور می‌شود)</div>
+                      <Space wrap>
+                        <Upload
+                          beforeUpload={(f) => imageUpload('login_bg', f as File)}
+                          maxCount={1}
+                          accept="image/*"
+                          showUploadList={false}
+                        >
+                          <Button icon={<PictureOutlined />}>انتخاب تصویر</Button>
+                        </Upload>
+                        {settings.login_bg ? (
+                          <Button icon={<DeleteOutlined />} onClick={() => clearImage('login_bg')}>حذف</Button>
+                        ) : null}
+                      </Space>
+                      <div style={{ marginTop: 8 }}>
+                        {settings.login_bg ? (
+                          <div
+                            style={{
+                              width: 160, height: 56, borderRadius: 8, overflow: 'hidden',
+                              border: '1px solid var(--anb-border)',
+                              backgroundImage: `url("${settings.login_bg}")`,
+                              backgroundSize: 'cover', backgroundPosition: 'center',
+                              filter: `blur(${Number(settings.login_bg_blur || 0) / 4}px)`,
+                            }}
+                          />
+                        ) : (
+                          <span className="anb-muted" style={{ fontSize: 12 }}>
+                            بدون تصویر، پس‌زمینهٔ گرادیان آبی روشن نمایش داده می‌شود.
+                          </span>
+                        )}
+                      </div>
+                      <Form.Item name="login_bg" noStyle hidden><Input /></Form.Item>
+                    </Col>
+
+                    <Col xs={24} md={8}>
+                      <Form.Item name="login_title" label="عنوان روی کارت ورود">
+                        <Input placeholder="سامانه انبارداری حرفه‌ای" />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+
+                  <Divider orientation="right" style={{ fontSize: 12 }}>تنظیم نمایش پس‌زمینه</Divider>
+                  <Row gutter={12}>
+                    <Col xs={24} md={12}>
+                      <Form.Item name="login_bg_blur" label="میزان بلور پس‌زمینه (پیکسل)">
+                        <Slider min={0} max={30} step={1} marks={{ 0: 'بدون بلور', 10: '۱۰', 20: '۲۰', 30: '۳۰' }} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={12}>
+                      <Form.Item name="login_bg_overlay" label="تیرگی لایهٔ روی تصویر (خوانایی بهتر)">
+                        <Slider min={0} max={0.9} step={0.05} marks={{ 0: 'روشن', 0.55: 'متوسط', 0.9: 'تیره' }} />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                </Card>
+                </>
               ),
             },
             {
