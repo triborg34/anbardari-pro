@@ -129,10 +129,6 @@ export default function StockPage() {
       <div className="anb-page-title">
         <div>
           <h2>کالاهای انبار</h2>
-          <div className="anb-muted">
-            موجودی هر کالا در انبار انتخابی؛ موجودی اولیه، حداقل و قفسه قابل ویرایش است —
-            «حداکثر» اختیاری است و کنار حداقل به‌صورت hint دیده می‌شود
-          </div>
         </div>
         <Space>
           <Tag color="blue">مجموع موجودی: {faNum(num(totals.stock))}</Tag>

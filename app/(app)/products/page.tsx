@@ -464,9 +464,12 @@ export default function ProductsPage() {
 
   type WhRow = { warehouse_id?: number; qty: number; min_qty: number; max_qty: number; location: string };
 
-  /** ردیف پیش‌فرض انبار/موجودی (اولین انبار) */
+  /**
+   * ردیف پیش‌فرض انبار/موجودی — بدون انبار انتخاب‌شده؛
+   * کالا فقط به انبارهایی اضافه می‌شود که کاربر خودش انتخاب کند.
+   */
   function defaultWhRow(): WhRow {
-    return { warehouse_id: lookups.warehouses[0]?.id, qty: 0, min_qty: 0, max_qty: 0, location: '' };
+    return { warehouse_id: undefined, qty: 0, min_qty: 0, max_qty: 0, location: '' };
   }
 
   /** یک ردیف «انبار و موجودی» به فرم کالا اضافه می‌کند */
@@ -957,8 +960,8 @@ export default function ProductsPage() {
           </div>
           <Divider style={{ margin: '2px 0 12px' }}>انبار و موجودی</Divider>
           <div className="anb-muted" style={{ fontSize: 12, marginBottom: 8 }}>
-            موجودی واردشده برای انبار انتخاب‌شده ثبت می‌شود و در «کالاهای انبار» دیده می‌شود.
-            با دکمهٔ «افزودن انبار دیگر» می‌توانید کالا را در چند انبار تعریف کنید.
+            کالا فقط به انبارهایی اضافه می‌شود که خودتان انتخاب کنید؛ با دکمهٔ «افزودن انبار دیگر»
+            می‌توانید کالا را در چند انبار تعریف کنید.
           </div>
 
           {whDraft.map((w, i) => (
@@ -969,7 +972,7 @@ export default function ProductsPage() {
               <Select
                 showSearch
                 optionFilterProp="label"
-                placeholder="انبار"
+                placeholder="انتخاب انبار"
                 value={w.warehouse_id}
                 onChange={(v) => patchWhRow(i, { warehouse_id: Number(v) })}
                 options={lookups.warehouses.map((x: any) => ({ value: x.id, label: x.name }))}
@@ -1011,8 +1014,8 @@ export default function ProductsPage() {
             <span className="anb-muted" style={{ fontSize: 12, marginInlineStart: 8 }}>ابتدا در بخش «انبارها» یک انبار تعریف کنید.</span>
           ) : null}
           <div className="anb-muted" style={{ marginTop: 6 }}>
-            حداقل موجودی برای هشدار «زیر حداقل» است؛ «حداکثر» اختیاری است و در صفحهٔ «کالاهای انبار»
-            (ستون حداقل و پنجرهٔ ویرایش) دیده و تغییر داده می‌شود.
+            «حداکثر» اختیاری است و در «کالاهای انبار» کنار «حداقل» به‌صورت hint دیده و از پنجرهٔ ویرایش تغییر می‌کند؛
+            حداقل هم برای هشدار «زیر حداقل» است.
           </div>
         </Form>
       </Modal>
