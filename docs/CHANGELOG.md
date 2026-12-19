@@ -484,3 +484,20 @@ npm run doctor   # بررسی سلامت نصب
   قبلاً بدون مرز و فقط سفید رندر میشدند؛ حالا کادر خاکستری کم‌رنگ استاندارد دارند (هاور کمی پررنگتر).
 - فیلدهای متنی هم کادر گرفتند: ورودیهای متنی/چندخطی، جستجو با آیکن، InputNumber و تاریخ شمسی
   همه با همان کادر خاکستری کم‌رنگ استاندارد (هاور کمی پررنگتر) — یکدست با دراپداونها.
+
+## نسخهٔ ۱.۱.۱ — اجرای کاملاً آفلاین
+
+- **فونت وزیرمتن محلی شد**: `@import` از `cdn.jsdelivr.net` حذف و فایل متغیر
+  `public/fonts/Vazirmatn-var.woff2` (وزن ۱۰۰–۹۰۰) به‌صورت `@font-face` در `app/globals.css`
+  تعریف شد؛ رابط کاربری دیگر هیچ فونتی از اینترنت نمی‌گیرد.
+- **تلمتری Next.js خاموش شد**: `NEXT_TELEMETRY_DISABLED=1` در `scripts/serve.mjs`،
+  `scripts/install.mjs` و `scripts/update.mjs`.
+- **build/update بدون `npx`**: ساخت با مسیر مستقیم `node_modules/next/dist/bin/next` انجام می‌شود
+  تا در زمان ساخت هم چیزی از شبکه گرفته نشود.
+- **`better-sqlite3` اختیاری شد**: به `optionalDependencies` منتقل شد تا روی سیستم بدون
+  Visual Studio / build tools، `npm install` خطا ندهد و برنامه خودکار از `node:sqlite` داخلی
+  Node 22.5+ استفاده کند.
+- **`npm run offline-check`**: اسکریپت جدید `scripts/offline-check.mjs` که خروجی build، سورس،
+  فونت‌های محلی و تنظیم تلمتری را بررسی می‌کند و نبود هر ارجاع بیرونی (CDN) را تأیید می‌کند.
+- **بستهٔ آفلاین انتشار**: فایل `anbardari-pro-v1.1.1-offline-win-x64.zip` در Releases
+  (کد + `node_modules` + `.next` آماده) برای نصب روی ماشین بدون اینترنت.
