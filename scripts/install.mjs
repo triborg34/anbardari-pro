@@ -12,6 +12,11 @@ import { stdin as input, stdout as output } from 'node:process';
 import { DEFAULTS, loadConfig, saveConfig, newSecret, dbPath, localIPs, portFree, pkgVersion, ROOT } from './config.mjs';
 import { checkSqlite } from './sqlite-check.mjs';
 
+// بدون تلمتری و بدون هیچ درخواست شبکه‌ای در زمان ساخت/اجرا (اجرای کاملاً آفلاین)
+process.env.NEXT_TELEMETRY_DISABLED = '1';
+process.env.npm_config_audit = 'false';
+process.env.npm_config_fund = 'false';
+
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
 const opt = (name, def = '') => {
@@ -209,7 +214,7 @@ async function main() {
     if (fs.existsSync(path.join(ROOT, '.next', 'BUILD_ID'))) info('ساخت برنامه رد شد (--skip-build)');
     else die('ساخت برنامه وجود ندارد؛ --skip-build را بردارید.');
   } else {
-    run('npx next build', 'next build');
+    run(`"${process.execPath}" "${path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next')}" build`, 'next build');
     ok('ساخت برنامه انجام شد');
   }
 

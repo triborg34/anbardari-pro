@@ -1,4 +1,12 @@
-@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
+/* فونت وزیرمتن به‌صورت محلی سرو می‌شود (public/fonts) تا برنامه هیچ وابستگی به اینترنت نداشته باشد.
+   فایل متغیر (variable) همهٔ وزن‌های ۱۰۰ تا ۹۰۰ را پوشش می‌دهد. */
+@font-face {
+  font-family: Vazirmatn;
+  src: url('/fonts/Vazirmatn-var.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   --anb-primary: #2563eb;

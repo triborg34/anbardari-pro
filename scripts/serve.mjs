@@ -20,6 +20,7 @@ if (!fs.existsSync(path.join(process.cwd(), '.next', 'BUILD_ID'))) {
   process.exit(1);
 }
 
+process.env.NEXT_TELEMETRY_DISABLED = '1'; // اجرای کاملاً آفلاین (هیچ درخواست بیرونی)
 process.env.ANB_DATA_DIR = cfg.dataDir;
 process.env.ANB_SECRET = cfg.secret;
 process.env.PORT = String(cfg.port);

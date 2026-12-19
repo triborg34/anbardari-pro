@@ -10,6 +10,7 @@
     "install-wizard": "node scripts/install.mjs",
     "update-wizard": "node scripts/update.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "offline-check": "node scripts/offline-check.mjs",
     "fix-sqlite": "npm rebuild better-sqlite3 --build-from-source",
     "service": "node scripts/service.mjs",
     "service:install": "node scripts/service.mjs install"
@@ -21,7 +22,6 @@
     "adm-zip": "^0.6.1",
     "antd": "^5.29.3",
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^13.2.0",
     "dayjs": "^1.11.23",
     "jalaali-js": "^2.0.1",
     "jalaliday": "^3.1.1",
@@ -32,6 +32,9 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "xlsx": "^0.18.5"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

@@ -12,6 +12,8 @@ import { stdin as input, stdout as output } from 'node:process';
 import { loadConfig, dbPath, saveConfig, pkgVersion, ROOT } from './config.mjs';
 import { checkSqlite } from './sqlite-check.mjs';
 
+process.env.NEXT_TELEMETRY_DISABLED = '1'; // ساخت و اجرای کاملاً آفلاین
+
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
 const NON_INTERACTIVE = flag('yes') || flag('y') || !process.stdin.isTTY;
@@ -141,7 +143,10 @@ async function main() {
 
   /* ---------- 4) ساخت ---------- */
   step(4, 'ساخت نسخه جدید');
-  const build = spawnSync('npx next build', { shell: true, stdio: 'inherit', env: process.env });
+  const build = spawnSync(
+    `"${process.execPath}" "${path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next')}" build`,
+    { shell: true, stdio: 'inherit', env: process.env },
+  );
   if (build.status !== 0) {
     console.log('');
     die(`ساخت ناموفق بود. داده‌ها تغییر نکرده‌اند. پشتیبان: ${backupFile || '—'}\n   برای بازگشت: git reset --hard و دوباره npm run build`);
